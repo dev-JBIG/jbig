@@ -65,6 +65,9 @@ const routeFallback = (
 // 미설정 시 CDN 커스텀 도메인으로 폴백.
 const MEDIA_BASE_URL = (process.env.REACT_APP_MEDIA_BASE_URL || "https://cdn.jbig.co.kr").replace(/\/$/, "");
 const BANNER_IMAGE_URL = `${MEDIA_BASE_URL}/static/banner.jpg`;
+// 다크 테마용: 바탕을 투명하게 한 흰 로고라 다크, 다크 딤드 어느 쪽이든 카드 바탕색 위에 그대로 얹힌다.
+// 밝은 배너(CDN static/banner.jpg)를 바꾸면 이 파일(public/banner-dark.png)도 같이 바꿔야 한다.
+const BANNER_DARK_IMAGE_URL = `${process.env.PUBLIC_URL || ""}/banner-dark.png`;
 const DEFERRED_BOARDS_DELAY_MS = 1500;
 
 const removeWidgetBot = () => {
@@ -639,7 +642,7 @@ const Home: React.FC = () => {
                 <div className="home-banner-wrap">
                     <button type="button" className="home-banner" onClick={() => navigate('/')} aria-label="홈으로 이동">
                         {/* design-lint-allow img-lazy: 첫 화면 맨 위 배너라 바로 불러온다 */}
-                        <img decoding="async" src={BANNER_IMAGE_URL} alt="JBIG 배너" className="banner-image"/>
+                        <img decoding="async" src={resolvedTheme === "light" ? BANNER_IMAGE_URL : BANNER_DARK_IMAGE_URL} alt="JBIG 배너" className="banner-image"/>
                     </button>
                 </div>
             )}
