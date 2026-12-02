@@ -93,7 +93,7 @@
     "websocket-driver": "^0.7.5",
     "fast-uri": "^3.1.4",
     "underscore": "^1.13.8",
-    "http-proxy-middleware": "^2.0.10",
+    "http-proxy-middleware": "^2.0.12",
     "body-parser": "^1.20.6",
     "@babel/plugin-transform-modules-systemjs": "^7.29.4",
     "@babel/core": "^7.29.1",
