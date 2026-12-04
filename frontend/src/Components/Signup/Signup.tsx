@@ -4,7 +4,6 @@ import { Button } from "@primer/react";
 import { signupUser } from "../../API/req";
 import { useAlert } from "../Utils/AlertContext";
 import { useJbnuEmail } from "../Utils/useJbnuEmail";
-import JbnuEmailInput from "../Utils/JbnuEmailInput";
 import { EMAIL_DOMAIN_MESSAGE, PASSWORD_RULE_MESSAGE, isValidEmailDomain, isValidPassword } from "../Utils/authValidation";
 import AuthLayout from "../Utils/AuthLayout";
 import PasswordInput from "../Utils/PasswordInput";
@@ -19,7 +18,7 @@ const Signup: React.FC = () => {
     const [step, setStep] = useState<1 | 2>(1);
 
     // 1단계 입력값
-    const { email, value: emailLocal, onChange: onEmailChange } = useJbnuEmail();
+    const { email, inputRef: emailRef, onChange: onEmailChange, onFocus: onEmailFocus, onClick: onEmailClick } = useJbnuEmail();
     const [userId, setUserId] = useState("");
     const [semester, setSemester] = useState<number | null>(null);
     const [password, setPassword] = useState("");
@@ -88,13 +87,19 @@ const Signup: React.FC = () => {
                 <>
                     <form className="auth-form signup-form" onSubmit={handleSignupRequest}>
                         <label className="auth-label signup-label" htmlFor="email">이메일</label>
-                        <JbnuEmailInput
+                        <input
+                            ref={emailRef}
                             className="auth-input signup-input"
                             id="email"
-                            value={emailLocal}
+                            type="text"
+                            inputMode="email"
+                            autoComplete="email"
+                            value={email}
                             onChange={onEmailChange}
+                            onFocus={onEmailFocus}
+                            onClick={onEmailClick}
                             required
-                            placeholder="학교메일"
+                            placeholder="예: example@jbnu.ac.kr"
                         />
 
                         <label className="auth-label signup-label" htmlFor="userId">이름</label>

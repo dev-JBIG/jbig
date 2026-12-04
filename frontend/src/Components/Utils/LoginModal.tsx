@@ -1,8 +1,7 @@
-import React, { useRef } from "react";
+import React from "react";
 import { Button } from "@primer/react";
 import "./LoginModal.css";
 import { useNavigate } from "react-router-dom";
-import JbnuEmailInput from "./JbnuEmailInput";
 import Dialog from "./Dialog";
 import { useSigninForm } from "./useSigninForm";
 import PasswordInput from "./PasswordInput";
@@ -15,9 +14,8 @@ interface LoginModalProps {
 
 
 const LoginModal: React.FC<LoginModalProps> = ({ onClose, redirectTo = '/' }) => {
-    const userIdRef = useRef<HTMLInputElement | null>(null);
     const navigate = useNavigate();
-    const { emailFieldProps, passwordFieldProps, fieldErrors, error, loading, handleSubmit } = useSigninForm({
+    const { emailInputRef, emailFieldProps, passwordFieldProps, fieldErrors, error, loading, handleSubmit } = useSigninForm({
         onSuccess: () => {
             onClose();
             const safeRedirect = sanitizeInternalPath(redirectTo, "/");
@@ -43,7 +41,7 @@ const LoginModal: React.FC<LoginModalProps> = ({ onClose, redirectTo = '/' }) =>
             onClose={onClose}
             backdropClassName="login-modal-backdrop"
             panelClassName="login-modal-container"
-            initialFocusRef={userIdRef}
+            initialFocusRef={emailInputRef}
         >
             <button
                 type="button"
@@ -60,10 +58,8 @@ const LoginModal: React.FC<LoginModalProps> = ({ onClose, redirectTo = '/' }) =>
                 <label className="login-modal-label" htmlFor="modal-userid">
                     아이디 (이메일)
                 </label>
-                <JbnuEmailInput
-                    ref={userIdRef}
-                    className="login-modal-input"
-                    placeholder="학교메일"
+                <input
+                    className={`login-modal-input ${fieldErrors.email ? "input-error" : ""}`}
                     id="modal-userid"
                     aria-describedby={fieldErrors.email ? "modal-userid-error" : undefined}
                     {...emailFieldProps}

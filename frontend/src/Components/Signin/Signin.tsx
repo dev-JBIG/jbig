@@ -3,7 +3,6 @@ import { Button } from "@primer/react";
 import "./Signin.css";
 import EmailVerification from "../Signup/EmailVerification";
 import {Link, useNavigate} from "react-router-dom";
-import JbnuEmailInput from "../Utils/JbnuEmailInput";
 import { useSigninForm } from "../Utils/useSigninForm";
 import AuthLayout from "../Utils/AuthLayout";
 import PasswordInput from "../Utils/PasswordInput";
@@ -40,9 +39,8 @@ const Signin: React.FC = () => {
                         <label className="auth-label" htmlFor="userid">
                             아이디 (이메일)
                         </label>
-                        <JbnuEmailInput
-                            className="auth-input"
-                            placeholder="학교메일"
+                        <input
+                            className={`auth-input ${fieldErrors.email ? "input-error" : ""}`}
                             id="userid"
                             aria-describedby={fieldErrors.email ? "userid-error" : undefined}
                             {...emailFieldProps}

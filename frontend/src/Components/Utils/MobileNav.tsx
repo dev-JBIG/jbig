@@ -243,6 +243,17 @@ const MobileNav: React.FC<MobileNavProps> = ({
                 </a>
 
                 <a
+                  href="https://www.linkedin.com/groups/40999294"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sidebar-external-link"
+                  onClick={() => setIsOpen(false)}
+                >
+                  <SvgIcon name="linkedin" className="sidebar-discord-icon" />
+                  <span className="sidebar-external-text">JBIG 링크드인</span>
+                </a>
+
+                <a
                   href="https://discord.gg/knpBCvvfGa"
                   target="_blank"
                   rel="noopener noreferrer"

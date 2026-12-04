@@ -180,7 +180,7 @@ components:
 - 포커스 스타일은 전역 `:focus-visible` (`var(--focus-outlineColor)`)를 유지하며 `outline: none`으로 제거하지 않습니다. (`outline-none`)
   - 입력창(input, textarea, select)은 Primer 입력창과 같은 **2px 안쪽 링**(`outline: 2px solid var(--focus-outlineColor); outline-offset: -1px` + 테두리 강조)으로 통일합니다(`global-adaptive.css`).
 - 반투명 테두리는 `rgba(31, 35, 40, 0.15)` 대신 `var(--borderColor-translucent)`를 씁니다(다크 테마에서도 보임). 사진 위 글자·버튼용 어두운 막처럼 테마와 무관한 색만 사유 주석으로 예외입니다.
-  - 예외: 바깥 상자가 `:focus-within`으로 같은 2px 포커스 링을 그리는 복합 입력(예: `JbnuEmailInput`)의 안쪽 input만, 줄 위에 사유 주석을 달고 허용합니다.
+  - 예외: 바깥 상자가 `:focus-within`으로 같은 2px 포커스 링을 그리는 복합 입력의 안쪽 input만, 줄 위에 사유 주석을 달고 허용합니다.
 - **Primer `<Button>` 아이콘 정렬**: 아이콘이 포함된 `@primer/react` `<Button>`은 내부에 `<span className="*-inner">`를 중첩하지 말고 반드시 Primer 네이티브 **`leadingVisual`** prop을 사용합니다. (`primer-button-inner`)
 
 ---
@@ -209,9 +209,8 @@ components:
 - **배지 색채 절제**: 일반 게시판 구분 배지는 중립(`secondary`) 톤을 기본으로 두고, 유채색(`danger`/`success`/`accent`)은 공지·모집 상태·핵심 CTA 등 실제 의미가 있는 신호에만 제한합니다.
 
 ### 4.2 전북대 메일 입력
-- 로그인, 로그인 모달, 회원가입, 비밀번호 찾기의 아이디 칸은 [`JbnuEmailInput`](./frontend/src/Components/Utils/JbnuEmailInput.tsx)만 씁니다.
-- 사용자는 아이디만 입력하고 `@jbnu.ac.kr`은 지울 수도 선택할 수도 없는 고정 접미사입니다. placeholder는 `학교메일`로 두어 빈 칸이 `학교메일@jbnu.ac.kr`로 읽히게 합니다.
-- 사용자가 `@jbnu.ac.kr`을 직접 치면 친 글자가 접미사와 겹쳐 채워지고, 도메인과 다른 글자는 받지 않습니다. 서버로는 항상 `아이디@jbnu.ac.kr` 한 번만 보냅니다.
+- 로그인, 로그인 모달, 회원가입, 비밀번호 찾기의 아이디 칸은 일반 `<input>`과 [`useJbnuEmail`](./frontend/src/Components/Utils/useJbnuEmail.ts) 훅을 씁니다.
+- 기본값으로 `@jbnu.ac.kr`이 채워지고 포커스·클릭 시 커서를 맨 앞으로 이동해 아이디를 바로 입력할 수 있게 합니다.
 
 ---
 
