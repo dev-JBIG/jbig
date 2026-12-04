@@ -19,7 +19,13 @@ interface UseSigninFormOptions {
  * 화면 모양(클래스, id)은 각 화면이 정한다.
  */
 export const useSigninForm = ({ onSuccess, onNotVerified }: UseSigninFormOptions) => {
-    const { email, value: emailLocal, onChange: onEmailChange } = useJbnuEmail();
+    const {
+        email,
+        inputRef: emailInputRef,
+        onChange: onEmailChange,
+        onFocus: onEmailFocus,
+        onClick: onEmailClick,
+    } = useJbnuEmail();
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -30,14 +36,20 @@ export const useSigninForm = ({ onSuccess, onNotVerified }: UseSigninFormOptions
         if (fieldErrors[field]) setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
     };
 
-    /** JbnuEmailInput 에 그대로 펼쳐 넣는 값, 이벤트 */
+    /** 이메일 input 에 그대로 펼쳐 넣는 값, 이벤트 */
     const emailFieldProps = {
-        value: emailLocal,
-        invalid: !!fieldErrors.email,
+        ref: emailInputRef,
+        type: "text" as const,
+        inputMode: "email" as const,
+        autoComplete: "email",
+        value: email,
+        "aria-invalid": !!fieldErrors.email || undefined,
         onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
             onEmailChange(e);
             clearField("email");
         },
+        onFocus: onEmailFocus,
+        onClick: onEmailClick,
         onBlur: () => setFieldErrors((prev) => ({ ...prev, email: getEmailError(email) })),
     };
 
@@ -92,5 +104,5 @@ export const useSigninForm = ({ onSuccess, onNotVerified }: UseSigninFormOptions
         }
     };
 
-    return { emailFieldProps, passwordFieldProps, fieldErrors, error, loading, handleSubmit };
+    return { emailInputRef, emailFieldProps, passwordFieldProps, fieldErrors, error, loading, handleSubmit };
 };

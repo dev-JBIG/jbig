@@ -6,14 +6,13 @@ import { requestVerificationCode, verifyCode, resetPassword } from "../../API/re
 import { useUser } from "../Utils/UserContext";
 import { useAlert } from "../Utils/AlertContext";
 import { useJbnuEmail } from "../Utils/useJbnuEmail";
-import JbnuEmailInput from "../Utils/JbnuEmailInput";
 import { EMAIL_DOMAIN_MESSAGE, PASSWORD_RULE_MESSAGE, isValidEmailDomain, isValidPassword } from "../Utils/authValidation";
 import AuthLayout from "../Utils/AuthLayout";
 
 // 이메일 도메인 유효성 검사
 
 const ChangePWD: React.FC = () => {
-    const { email, value: emailLocal, onChange: onEmailChange } = useJbnuEmail();
+    const { email, inputRef: emailRef, onChange: onEmailChange, onFocus: onEmailFocus, onClick: onEmailClick } = useJbnuEmail();
     const [verificationCode, setVerificationCode] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -145,12 +144,18 @@ const ChangePWD: React.FC = () => {
                     <label className="auth-label" htmlFor="email">
                         아이디
                     </label>
-                    <JbnuEmailInput
+                    <input
+                        ref={emailRef}
                         className="auth-input changepwd-input"
                         id="email"
-                        value={emailLocal}
+                        type="text"
+                        inputMode="email"
+                        autoComplete="email"
+                        value={email}
                         onChange={onEmailChange}
-                        placeholder="학교메일"
+                        onFocus={onEmailFocus}
+                        onClick={onEmailClick}
+                        placeholder="예: jbig@jbnu.ac.kr"
                         disabled={isLoading}
                     />
                     <Button variant="primary" block className="auth-submit" type="submit" disabled={isLoading}>

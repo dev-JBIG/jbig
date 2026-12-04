@@ -113,8 +113,7 @@ a.auth-logo:hover {
     margin-top: var(--space-1);
 }
 
-/* input과 JbnuEmailInput 바깥 상자(div)가 같이 쓴다.
- * 실제 input의 배경, 글자색, 포커스 테두리는 global-adaptive.css의 전역 입력 규칙이 정한다. */
+/* 실제 input의 배경, 글자색, 포커스 테두리는 global-adaptive.css의 전역 입력 규칙이 정한다. */
 .auth-input {
     width: 100%;
     padding: var(--space-2) var(--space-3);

@@ -172,6 +172,17 @@ const Sidebar: React.FC<SidebarProps> = ({
                     </a>
 
                     <a
+                        href="https://www.linkedin.com/groups/40999294"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="sidebar-external-link"
+                    >
+                        <SvgIcon name="linkedin" className="sidebar-discord-icon" />
+                        <span className="sidebar-external-text">JBIG 링크드인</span>
+                        <ArrowUpRight size={13} className="sidebar-external-arrow" aria-hidden="true" />
+                    </a>
+
+                    <a
                         href="https://discord.gg/knpBCvvfGa"
                         target="_blank"
                         rel="noopener noreferrer"
