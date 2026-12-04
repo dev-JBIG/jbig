@@ -12,6 +12,9 @@ import reportWebVitals from './reportWebVitals';
 import { BrowserRouter } from 'react-router-dom';
 import { UserProvider } from './Components/Utils/UserContext';
 import { ColorModeProvider } from './Components/Utils/ThemeContext';
+import { initPostHog } from './Utils/posthog';
+
+initPostHog();
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
