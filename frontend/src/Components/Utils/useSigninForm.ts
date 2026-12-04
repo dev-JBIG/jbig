@@ -31,11 +31,14 @@ interface UseSigninFormOptions {
  *   로그인 UI가 열려 있는 동안에만 세션 리플레이(입력값 마스킹)와 핵심 UX 이벤트를 수집한다.
  */
 export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFormOptions) => {
-    const { variant: experimentVariant, isReady: isExperimentReady } = useLoginEmailExperiment();
+    // 사용자가 이메일을 입력하기 시작한 뒤에는 비동기 플래그 응답으로 UI가 갑자기 바뀌거나
+    // 실제 표시된 변형과 다른 노출이 기록되지 않도록 변형을 고정한다.
+    const [lockedVariant, setLockedVariant] = useState<LoginEmailVariant | null>(null);
+    const { variant: experimentVariant, isReady: isExperimentReady } = useLoginEmailExperiment(
+        lockedVariant !== null
+    );
     useLoginSessionRecording();
 
-    // 사용자가 이메일을 입력하기 시작한 뒤에는 비동기 플래그 응답으로 UI가 갑자기 바뀌지 않도록 변형을 고정한다.
-    const [lockedVariant, setLockedVariant] = useState<LoginEmailVariant | null>(null);
     const emailVariant: LoginEmailVariant = lockedVariant ?? experimentVariant;
 
     // A안("control"): 기존 @jbnu.ac.kr 프리필 일반 input
@@ -63,6 +66,11 @@ export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFo
     const firstInputAtRef = useRef<number | null>(null);
     const viewedSentRef = useRef(false);
 
+    const trackExperiment = (eventName: string, properties: Record<string, unknown>) => {
+        if (!isExperimentReady) return;
+        captureLoginExperimentEvent(eventName, properties);
+    };
+
     useEffect(() => {
         if (!isExperimentReady || viewedSentRef.current) return;
         viewedSentRef.current = true;
@@ -89,7 +97,7 @@ export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFo
         const emailErr = getEmailError(email);
         setFieldErrors((prev) => ({ ...prev, email: emailErr }));
         if (emailErr) {
-            captureLoginExperimentEvent("login_email_validation_error", {
+            trackExperiment("login_email_validation_error", {
                 variant: emailVariant,
                 surface,
                 trigger: "blur",
@@ -130,7 +138,7 @@ export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFo
         },
         onBlur: handleEmailBlur,
         onBlockedDomain: () => {
-            captureLoginExperimentEvent("login_email_blocked_domain", {
+            trackExperiment("login_email_blocked_domain", {
                 variant: "fixed_suffix",
                 surface,
             });
@@ -157,7 +165,7 @@ export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFo
         if (emailErr || pwdErr) {
             setFieldErrors({ email: emailErr, password: pwdErr });
             if (emailErr) {
-                captureLoginExperimentEvent("login_email_validation_error", {
+                trackExperiment("login_email_validation_error", {
                     variant: emailVariant,
                     surface,
                     trigger: "submit",
@@ -169,7 +177,7 @@ export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFo
 
         const elapsedMs = firstInputAtRef.current !== null ? Date.now() - firstInputAtRef.current : null;
         const timingProps = elapsedMs !== null ? { elapsed_ms: elapsedMs } : {};
-        captureLoginExperimentEvent("login_submit_attempt", {
+        trackExperiment("login_submit_attempt", {
             variant: emailVariant,
             surface,
             ...timingProps,
@@ -179,7 +187,7 @@ export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFo
         try {
             const result = await signin(email, password);
             if (result.access && result.username && result.semester) {
-                captureLoginExperimentEvent("login_submit_result", {
+                trackExperiment("login_submit_result", {
                     variant: emailVariant,
                     surface,
                     outcome: "success",
@@ -197,7 +205,7 @@ export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFo
                 );
                 onSuccess();
             } else if (onNotVerified && result.status === 401 && result.errorCode === "ACCOUNT_NOT_VERIFIED") {
-                captureLoginExperimentEvent("login_submit_result", {
+                trackExperiment("login_submit_result", {
                     variant: emailVariant,
                     surface,
                     outcome: "not_verified",
@@ -207,7 +215,7 @@ export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFo
                 setFieldErrors({});
                 onNotVerified(email.trim());
             } else {
-                captureLoginExperimentEvent("login_submit_result", {
+                trackExperiment("login_submit_result", {
                     variant: emailVariant,
                     surface,
                     outcome: "failed",
@@ -216,7 +224,7 @@ export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFo
                 setError(result.message || "로그인에 실패했습니다.");
             }
         } catch {
-            captureLoginExperimentEvent("login_submit_result", {
+            trackExperiment("login_submit_result", {
                 variant: emailVariant,
                 surface,
                 outcome: "error",

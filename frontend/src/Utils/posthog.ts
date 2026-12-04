@@ -100,7 +100,9 @@ export const captureLoginExperimentEvent = (
  * - PostHog 대시보드에서 `jbnu-email-input-ab` 플래그를 50:50으로 설정하면 자동으로 분배·노출 기록된다.
  * - PostHog 미설정·로딩 실패 시에는 안전하게 기존 방식("control")으로 폴백한다.
  */
-export const useLoginEmailExperiment = (): {
+export const useLoginEmailExperiment = (
+    locked: boolean = false
+): {
     variant: LoginEmailVariant;
     isReady: boolean;
 } => {
@@ -123,7 +125,7 @@ export const useLoginEmailExperiment = (): {
     });
 
     useEffect(() => {
-        if (queryOverride || !isPostHogConfigured()) return;
+        if (queryOverride || !isPostHogConfigured() || locked) return;
 
         let cancelled = false;
         let unsubscribe: (() => void) | undefined;
@@ -159,7 +161,7 @@ export const useLoginEmailExperiment = (): {
             cancelled = true;
             if (typeof unsubscribe === "function") unsubscribe();
         };
-    }, [queryOverride]);
+    }, [queryOverride, locked]);
 
     return state;
 };

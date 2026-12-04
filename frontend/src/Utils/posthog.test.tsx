@@ -189,6 +189,37 @@ describe("LoginEmailField 변형 렌더링", () => {
         expect(document.querySelector(".jbnu-email-field")).toBeNull();
     });
 
+    test("locked가 true로 바뀌면 onFeatureFlags 구독을 해제해 뒤늦은 플래그 노출을 기록하지 않는다", () => {
+        __resetPostHogStateForTest(mockedPostHog as unknown as PostHog);
+        let registeredCallback: (() => void) | null = null;
+        const unsubscribe = jest.fn();
+
+        mockedPostHog.getFeatureFlag.mockReturnValue(undefined);
+        mockedPostHog.onFeatureFlags.mockImplementation((cb) => {
+            registeredCallback = () => cb([LOGIN_EMAIL_FLAG_KEY], { [LOGIN_EMAIL_FLAG_KEY]: "fixed_suffix" });
+            return unsubscribe;
+        });
+
+        const Probe: React.FC<{ locked: boolean }> = ({ locked }) => {
+            const { variant, isReady } = useLoginEmailExperiment(locked);
+            return <div data-testid="probe">{`${variant}:${isReady}`}</div>;
+        };
+
+        const { rerender } = render(<Probe locked={false} />);
+        expect(mockedPostHog.getFeatureFlag).toHaveBeenCalledTimes(2); // 초기 state + effect
+
+        rerender(<Probe locked={true} />);
+        expect(unsubscribe).toHaveBeenCalledTimes(1);
+
+        // 잠긴 뒤 콜백이 불리더라도 추가 getFeatureFlag 호출이나 변형 변경이 일어나지 않아야 한다
+        const callsBefore = mockedPostHog.getFeatureFlag.mock.calls.length;
+        act(() => {
+            registeredCallback?.();
+        });
+        expect(mockedPostHog.getFeatureFlag).toHaveBeenCalledTimes(callsBefore);
+        expect(screen.getByTestId("probe")).toHaveTextContent("control:false");
+    });
+
     test("fixed_suffix 변형은 고정 접미사 JbnuEmailInput을 렌더링하고 타 도메인 차단 콜백을 호출한다", () => {
         const onBlocked = jest.fn();
         render(<Harness variant="fixed_suffix" onBlocked={onBlocked} />);
@@ -199,5 +230,18 @@ describe("LoginEmailField 변형 렌더링", () => {
         fireEvent.change(input, { target: { value: "alice@gmail.com" } });
         expect(input).toHaveValue("alice@");
         expect(onBlocked).toHaveBeenCalledTimes(1);
+    });
+
+    test("포커스된 상태에서 control에서 fixed_suffix로 변형이 교체되어도 새 input이 포커스를 유지한다", () => {
+        const { rerender } = render(<Harness variant="control" />);
+        const initialInput = screen.getByRole("textbox");
+        initialInput.focus();
+        fireEvent.focus(initialInput);
+        expect(document.activeElement).toBe(initialInput);
+
+        rerender(<Harness variant="fixed_suffix" />);
+        const swappedInput = screen.getByRole("textbox");
+        expect(swappedInput).not.toBe(initialInput);
+        expect(document.activeElement).toBe(swappedInput);
     });
 });
