@@ -62,7 +62,7 @@ spacing:
   column-gap-desktop: 24px
   header-height-mobile: 56px
   header-height: 60px
-  sidebar-width: 248px
+  sidebar-width: 216px
   max-content-width: 1280px
 motion:
   fast:
@@ -377,6 +377,7 @@ components:
 ---
 
 ## 10. 변경 이력
+- 2026-12-09: 없는 주소, 없는 게시판(404), 읽을 수 없는 게시판(403)에 빈 화면이나 "게시글이 없습니다" 대신 EmptyState 안내. 화면을 그리다 오류가 나면 하얀 화면 대신 그 자리에 안내와 새로고침 버튼(`AppErrorBoundary`), 새 배포로 예전 코드 파일을 못 받으면 한 번 자동 새로고침(`lazyWithReload`).
 - 2026-12-09: 전북대 메일 입력에서 주소를 통째로 입력하면 `@jbnu.ac.kr`이 두 번 붙어 로그인이 실패하던 문제를 고침(4.2절). 같은 날 테마 3종 x 너비 2개 x 화면 9개(홈, 목록 2, 상세, 글쓰기, 검색, 관리자, 노트, 대회)를 점검해 가로 넘침, 대비 미달, 깨진 이미지, 콘솔 오류 0건.
 - 2026-12-01: 다크, 다크 딤드 테마에서 대문 배너를 바탕이 투명한 흰 로고(`public/banner-dark.png`)로 바꿈. 밝은 배너(CDN `static/banner.jpg`)를 바꾸면 이 파일도 같이 바꿈.
 - 2026-12-01: 데스크톱 사이드바 폭 248px → 216px(1280px 화면에서 본문 열 952px → 984px).

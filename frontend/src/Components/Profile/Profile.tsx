@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } from "react";
 import { useParams, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { useUser } from "../Utils/UserContext";
 import { fetchPublicProfile, fetchPublicProfileActivity, updateProfileBlocks, updateProfileHtml, PublicProfile, deleteAccount } from "../../API/req";
@@ -11,9 +11,10 @@ import { ProfileBlock, IdentityBlock } from "./types";
 import ProfileBlockRenderer from "./ProfileBlockRenderer/ProfileBlockRenderer";
 import { buildSandboxedProfileSrcDoc, sanitizeMediaUrl } from "../Utils/safeUrl";
 import "./Profile.css";
+import { lazyWithReload } from "../../Utils/lazyWithReload";
 
-const ProfileBlockEditor = lazy(() => import("./ProfileBlockEditor/ProfileBlockEditor"));
-const ProfileHtmlEditor = lazy(() => import("./ProfileHtmlEditor/ProfileHtmlEditor"));
+const ProfileBlockEditor = lazyWithReload(() => import("./ProfileBlockEditor/ProfileBlockEditor"));
+const ProfileHtmlEditor = lazyWithReload(() => import("./ProfileHtmlEditor/ProfileHtmlEditor"));
 
 type EditMode = 'blocks' | 'html';
 

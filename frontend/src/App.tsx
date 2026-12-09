@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from "react";
+import React, { Suspense } from "react";
 import { Link, Routes, Route, useLocation } from "react-router-dom";
 import { Button, Spinner } from "@primer/react";
 import Home from "./Components/Home/Home";
@@ -10,9 +10,11 @@ import Footer from "./Components/Footer/Footer";
 import { useUser } from "./Components/Utils/UserContext";
 import ChangePWD from "./Components/ChangePWD/ChangePWD";
 import { AlertProvider } from "./Components/Utils/AlertContext";
+import AppErrorBoundary from "./Components/Utils/AppErrorBoundary";
+import { lazyWithReload } from "./Utils/lazyWithReload";
 
-const Note = lazy(() => import("./Components/Note/Note"));
-const Admin = lazy(() => import("./Components/Admin/Admin"));
+const Note = lazyWithReload(() => import("./Components/Note/Note"));
+const Admin = lazyWithReload(() => import("./Components/Admin/Admin"));
 const pageLoading = (
     <div className="app-loading" role="status">
         <Spinner size="small" />
@@ -64,13 +66,15 @@ function AppContent() {
                                     </div>
                                 )
                             ) : (
-                                <Suspense fallback={pageLoading}>
-                                    <Routes>
-                                        <Route path="/note" element={<Note />} />
-                                        <Route path="/admin" element={<Admin />} />
-                                        <Route path="/*" element={<Home />} />
-                                    </Routes>
-                                </Suspense>
+                                <AppErrorBoundary resetKey={location.pathname}>
+                                    <Suspense fallback={pageLoading}>
+                                        <Routes>
+                                            <Route path="/note" element={<Note />} />
+                                            <Route path="/admin" element={<Admin />} />
+                                            <Route path="/*" element={<Home />} />
+                                        </Routes>
+                                    </Suspense>
+                                </AppErrorBoundary>
                             )}
                         </div>
                         <Footer />
