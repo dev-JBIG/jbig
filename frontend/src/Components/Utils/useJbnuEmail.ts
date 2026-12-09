@@ -69,7 +69,8 @@ export function useJbnuEmail(initial: string = "") {
     const handleChange = useCallback(
         (e: React.ChangeEvent<HTMLInputElement>) => {
             const { value: newVal, cursor } = normalizeJbnuInput(e.target.value);
-            if (cursor !== null) pendingCursorRef.current = cursor;
+            // 매 입력마다 덮어쓴다. 고친 값이 이전과 같아 다시 그리지 않으면 남은 위치가 다음 입력에 잘못 쓰일 수 있다
+            pendingCursorRef.current = cursor;
             setEmailState((prev) => {
                 if (!domainRemoved && endsWithJbnu(prev) && !endsWithJbnu(newVal)) {
                     setDomainRemoved(true);
