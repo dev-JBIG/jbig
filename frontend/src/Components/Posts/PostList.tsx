@@ -1,8 +1,9 @@
 // PostList.tsx
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useNavigate, useLocation, useSearchParams } from "react-router-dom";
+import { isAxiosError } from "axios";
 import { Button, Label } from "@primer/react";
-import { MessageSquare, PenSquare, Search as SearchIcon, Inbox, Lock } from "lucide-react";
+import { MessageSquare, PenSquare, Search as SearchIcon, Inbox, Lock, FileQuestion } from "lucide-react";
 import "./PostList.css";
 import "./PostList-mobile.css";
 import { PostItem, Section } from "../Utils/interfaces"
@@ -86,6 +87,8 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
     const [searchKeyword, setSearchKeyword] = useState("");
     const [postPermission, setPostPermission] = useState(false);
     const [loading, setLoading] = useState(true);
+    // 게시판 목록 요청이 404(없는 게시판), 403(읽기 권한 없음)으로 실패했을 때. 빈 목록과 구분해 안내한다
+    const [boardError, setBoardError] = useState<404 | 403 | null>(null);
     const [selectedTag, setSelectedTag] = useState("");
     // 게시글 ID별 post_type 저장 (사유서 게시글 식별용)
     const [postTypes, setPostTypes] = useState<Map<number, number>>(new Map());
@@ -240,6 +243,7 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
         }
 
         const getPosts = async () => {
+            setBoardError(null);
             try {
                 let response: { posts: PostItem[]; totalPages: number; postPermission?: boolean; postTypes?: Map<number, number> };
 
@@ -301,6 +305,18 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
 
             } catch (e) {
                 if (seq !== reqSeqRef.current) return;
+                // 일반 게시판 화면에서 게시판이 없거나 읽을 수 없으면 "게시글이 없습니다" 대신 그 이유를 보여 준다
+                const status = isAxiosError(e) ? e.response?.status : undefined;
+                // 2쪽 이후의 404 는 글이 지워져 쪽 수가 줄어든 것일 수 있다(DRF 의 없는 쪽도 404). 첫 쪽으로 돌려 다시 확인한다
+                if (!isSearchPage && !isUserPage && !isHome && status === 404 && page > 1) {
+                    handlePageChange(1);
+                    return;
+                }
+                if (!isSearchPage && !isUserPage && !isHome && (status === 404 || status === 403)) {
+                    setBoardError(status);
+                    setPosts([]);
+                    return;
+                }
                 // 에러 발생 시, 캐시 데이터가 없다면 0페이지 처리
                 if (!cachedData) setTotalPages(0); 
             } finally {
@@ -313,7 +329,7 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
     }, [
         boardIdRaw, activeBoardID, location.pathname, location.search,
         isHome, isUserPage, isSearchPage, q, page, effectivePerPage, searchScopeBoardId,
-        accessToken, navigate, showAlert, signOutLocal, userId
+        accessToken, navigate, showAlert, signOutLocal, userId, handlePageChange
     ]);
 
     const displayPosts = posts ?? [];
@@ -369,6 +385,28 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
                 <span>비공개</span>
             </span>
         ) : null;
+
+    if (boardError) {
+        return (
+            <div className="postlist-container">
+                <EmptyState
+                    framed
+                    icon={boardError === 404 ? <FileQuestion size={28} /> : <Lock size={28} />}
+                    title={boardError === 404 ? "게시판을 찾을 수 없습니다" : "이 게시판을 볼 수 없습니다"}
+                    description={boardError === 404
+                        ? "없어졌거나 주소가 잘못된 게시판입니다."
+                        : accessToken
+                            ? "이 게시판을 읽을 권한이 없습니다."
+                            : "로그인한 회원만 볼 수 있는 게시판입니다."}
+                    action={boardError === 403 && !accessToken ? (
+                        <Button variant="primary" size="small" onClick={() => navigate("/signin")}>로그인하기</Button>
+                    ) : (
+                        <Button size="small" onClick={() => navigate("/")}>홈으로 가기</Button>
+                    )}
+                />
+            </div>
+        );
+    }
 
     return (
         <div className={`postlist-container${isHome ? " postlist-home-card" : ""}`}>
