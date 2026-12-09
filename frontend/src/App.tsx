@@ -10,6 +10,7 @@ import Footer from "./Components/Footer/Footer";
 import { useUser } from "./Components/Utils/UserContext";
 import ChangePWD from "./Components/ChangePWD/ChangePWD";
 import { AlertProvider } from "./Components/Utils/AlertContext";
+import AppErrorBoundary from "./Components/Utils/AppErrorBoundary";
 
 const Note = lazy(() => import("./Components/Note/Note"));
 const Admin = lazy(() => import("./Components/Admin/Admin"));
@@ -64,13 +65,15 @@ function AppContent() {
                                     </div>
                                 )
                             ) : (
-                                <Suspense fallback={pageLoading}>
-                                    <Routes>
-                                        <Route path="/note" element={<Note />} />
-                                        <Route path="/admin" element={<Admin />} />
-                                        <Route path="/*" element={<Home />} />
-                                    </Routes>
-                                </Suspense>
+                                <AppErrorBoundary resetKey={location.pathname}>
+                                    <Suspense fallback={pageLoading}>
+                                        <Routes>
+                                            <Route path="/note" element={<Note />} />
+                                            <Route path="/admin" element={<Admin />} />
+                                            <Route path="/*" element={<Home />} />
+                                        </Routes>
+                                    </Suspense>
+                                </AppErrorBoundary>
                             )}
                         </div>
                         <Footer />

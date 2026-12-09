@@ -43,6 +43,7 @@ import scheduleIdleTask from "../Utils/scheduleIdleTask";
 import BrandMark from "../Utils/BrandMark";
 import Skeleton from "../Utils/Skeleton";
 import EmptyState from "../Utils/EmptyState";
+import AppErrorBoundary from "../Utils/AppErrorBoundary";
 
 const PostDetail = lazy(() => import("../Posts/PostDetail"));
 const PostWrite = lazy(() => import("../Posts/PostWrite"));
@@ -649,6 +650,8 @@ const Home: React.FC = () => {
                 </div>
             )}
             <div className="home-content">
+                {/* 본문에서 오류가 나도 헤더는 남긴다. 메뉴가 있는 화면은 MainLayout 안의 경계가 먼저 받는다 */}
+                <AppErrorBoundary resetKey={location.pathname}>
                 <Routes>
                     {/* home-content 전체 차지하는 경로 */}
                     <Route path="board/:category/write" element={
@@ -730,6 +733,7 @@ const Home: React.FC = () => {
                         </MainLayout>
                     }/>
                 </Routes>
+                </AppErrorBoundary>
             </div>
             {isModalOpen && (
                 <Suspense fallback={null}>
