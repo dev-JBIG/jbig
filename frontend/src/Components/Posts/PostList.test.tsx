@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
 import PostList from "./PostList";
 import { fetchBoardPosts } from "../../API/req";
@@ -73,4 +73,20 @@ test("게시글이 없는 게시판은 예전처럼 게시글이 없다고 보�
     render(<PostList boards={boards} />);
     expect(await screen.findByText("게시글이 없습니다")).toBeInTheDocument();
     expect(screen.queryByText("게시판을 찾을 수 없습니다")).not.toBeInTheDocument();
+});
+
+test("2쪽 이후의 404(글이 지워져 쪽 수가 줄어듦)는 게시판 없음이 아니라 첫 쪽으로 돌린다", async () => {
+    (useUser as jest.Mock).mockReturnValue({ accessToken: "token", signOutLocal: jest.fn() });
+    (fetchBoardPosts as jest.Mock).mockRejectedValue(httpError(404));
+    mockSearchParams[0] = new URLSearchParams("page=2");
+    try {
+        render(<PostList boards={boards} />);
+        const setSearchParams = mockSearchParams[1] as jest.Mock;
+        await waitFor(() => expect(setSearchParams).toHaveBeenCalled());
+        const next = setSearchParams.mock.calls[0][0](new URLSearchParams("page=2"));
+        expect(next.get("page")).toBe("1");
+        expect(screen.queryByText("게시판을 찾을 수 없습니다")).not.toBeInTheDocument();
+    } finally {
+        mockSearchParams[0] = new URLSearchParams();
+    }
 });

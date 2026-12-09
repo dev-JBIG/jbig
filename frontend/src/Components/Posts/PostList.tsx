@@ -307,6 +307,11 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
                 if (seq !== reqSeqRef.current) return;
                 // 일반 게시판 화면에서 게시판이 없거나 읽을 수 없으면 "게시글이 없습니다" 대신 그 이유를 보여 준다
                 const status = isAxiosError(e) ? e.response?.status : undefined;
+                // 2쪽 이후의 404 는 글이 지워져 쪽 수가 줄어든 것일 수 있다(DRF 의 없는 쪽도 404). 첫 쪽으로 돌려 다시 확인한다
+                if (!isSearchPage && !isUserPage && !isHome && status === 404 && page > 1) {
+                    handlePageChange(1);
+                    return;
+                }
                 if (!isSearchPage && !isUserPage && !isHome && (status === 404 || status === 403)) {
                     setBoardError(status);
                     setPosts([]);
@@ -324,7 +329,7 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
     }, [
         boardIdRaw, activeBoardID, location.pathname, location.search,
         isHome, isUserPage, isSearchPage, q, page, effectivePerPage, searchScopeBoardId,
-        accessToken, navigate, showAlert, signOutLocal, userId
+        accessToken, navigate, showAlert, signOutLocal, userId, handlePageChange
     ]);
 
     const displayPosts = posts ?? [];
