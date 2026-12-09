@@ -194,7 +194,7 @@ components:
 - **핵심 레이아웃 토큰**:
   - `--max-content-width: 1280px`
   - `--header-height`: 모바일 `56px`, 데스크톱 `60px`
-  - `--sidebar-width`: 데스크톱 `248px`
+  - `--sidebar-width`: 데스크톱 `216px` (2026-12-01 248px에서 줄여 본문 열을 넓힘)
 - **그림자**: 기본 카드 `var(--shadow-sm)`, 드롭다운/모달 등 플로팅 오버레이 `var(--shadow-md)` ~ `var(--shadow-lg)`
 - **숫자 정렬**: 카운터·날짜·순위·통계·페이지 번호에는 `font-variant-numeric: tabular-nums` 적용
 - **긴 텍스트 보호**: 닉네임·제목·URL 등은 `min-width: 0`, `overflow-wrap: anywhere` 또는 `text-overflow: ellipsis`로 모바일 가로 넘침 방지
@@ -210,6 +210,7 @@ components:
 
 ### 4.2 전북대 메일 입력
 - 기본은 일반 `<input>`과 [`useJbnuEmail`](./frontend/src/Components/Utils/useJbnuEmail.ts) 훅(`@jbnu.ac.kr` 기본 프리필 + 포커스·클릭 시 커서 맨 앞 이동)을 씁니다.
+- 미리 채운 도메인 때문에 생기는 값은 훅이 바로잡습니다(`normalizeJbnuInput`): 주소를 통째로 입력하거나 붙여 넣으면 뒤의 `@jbnu.ac.kr`을 떼고, 커서가 도메인 뒤에 있어 뒤에 입력되면 앞으로 옮깁니다.
 - 로그인 페이지·로그인 모달에서는 PostHog Feature Flag(`jbnu-email-input-ab`)로 기존 방식(`control`)과 고정 접미사 [`JbnuEmailInput`](./frontend/src/Components/Utils/JbnuEmailInput.tsx)(`fixed_suffix`)을 A/B 테스트합니다.
 
 ---
@@ -376,6 +377,9 @@ components:
 ---
 
 ## 10. 변경 이력
+- 2026-12-09: 전북대 메일 입력에서 주소를 통째로 입력하면 `@jbnu.ac.kr`이 두 번 붙어 로그인이 실패하던 문제를 고침(4.2절). 같은 날 테마 3종 x 너비 2개 x 화면 9개(홈, 목록 2, 상세, 글쓰기, 검색, 관리자, 노트, 대회)를 점검해 가로 넘침, 대비 미달, 깨진 이미지, 콘솔 오류 0건.
+- 2026-12-01: 다크, 다크 딤드 테마에서 대문 배너를 바탕이 투명한 흰 로고(`public/banner-dark.png`)로 바꿈. 밝은 배너(CDN `static/banner.jpg`)를 바꾸면 이 파일도 같이 바꿈.
+- 2026-12-01: 데스크톱 사이드바 폭 248px → 216px(1280px 화면에서 본문 열 952px → 984px).
 - 2026-11-24: 대문 오른쪽 칸을 맨 위 소식 띠 + 일정 / 인기 글 탭으로 바꿈(`HomeSidePane`, 사용자가 A/B/C 시안 중 C안 선택). 인기 글은 `/api/posts/popular/`(좋아요, 댓글, 조회 기준, 최근 90일, 읽기 권한 적용. 처음 30일로 열었다가 실서버 반응 글이 적어 같은 날 90일로 넓힘). 탭을 바꿔도 카드 높이는 달력 기준으로 고정.
 - 2026-11-24: 우리 CSS의 `!important` 60곳 정리(게시판 목록과 모바일 카드 35, 대회 9, 게시글 본문 4, 댓글 3, 편집기 3, 일정 편집 4, 홈 1). 선택자 강도로 바꾸고 사용자 본문 인라인 정렬을 이겨야 하는 1곳만 사유 주석. 192개 화면 비교에서 보이는 변화 0. 디자인 검사 위반 0.
 - 2026-11-24: 남은 규칙 위반 정리. 화면 폭 기준점 12곳 통일(768px 경계 버그 4곳 포함, 부품 폭 3곳은 컨테이너 쿼리), 정의 안 된 변수 1곳, 입력창 포커스 링 통일(outline none 13곳 제거), 배경막 3종과 반투명 테두리 6곳 토큰화, 전환 속도 23곳 토큰화, 빈 상태 표시 9곳 EmptyState로 통일, 이미지 로딩 속성 9곳, 인라인 스타일 4곳, 쓰지 않던 CommentList 삭제. 남은 위반은 게시판 목록 !important 뿐.

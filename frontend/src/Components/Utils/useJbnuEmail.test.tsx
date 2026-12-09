@@ -69,6 +69,42 @@ describe("useJbnuEmail", () => {
         render(<Harness initial="jbig@jbnu.ac.kr" />);
         expect(screen.getByLabelText("이메일")).toHaveValue("jbig@jbnu.ac.kr");
     });
+
+    test("메일 주소를 통째로 입력하거나 붙여 넣어도 도메인이 두 번 붙지 않는다", () => {
+        render(<Harness />);
+        const input = screen.getByLabelText("이메일") as HTMLInputElement;
+
+        fireEvent.change(input, { target: { value: "hong@jbnu.ac.kr@jbnu.ac.kr" } });
+        expect(input).toHaveValue("hong@jbnu.ac.kr");
+    });
+
+    test("앞부분을 쓰다가 @ 를 치면 미리 채운 도메인을 떼어 직접 이어 쓸 수 있다", () => {
+        render(<Harness />);
+        const input = screen.getByLabelText("이메일") as HTMLInputElement;
+
+        fireEvent.change(input, { target: { value: "hong@@jbnu.ac.kr" } });
+        expect(input).toHaveValue("hong@");
+        fireEvent.change(input, { target: { value: "hong@gmail.com" } });
+        expect(input).toHaveValue("hong@gmail.com");
+    });
+
+    test("커서가 도메인 뒤에 있어 뒤에 입력되면 앞으로 옮기고 커서를 도메인 앞에 둔다", () => {
+        render(<Harness />);
+        const input = screen.getByLabelText("이메일") as HTMLInputElement;
+
+        fireEvent.change(input, { target: { value: "@jbnu.ac.krhong" } });
+        expect(input).toHaveValue("hong@jbnu.ac.kr");
+        expect(input.selectionStart).toBe(4);
+        expect(input.selectionEnd).toBe(4);
+    });
+
+    test("평소처럼 도메인 앞에 쓰면 그대로 둔다", () => {
+        render(<Harness />);
+        const input = screen.getByLabelText("이메일") as HTMLInputElement;
+
+        fireEvent.change(input, { target: { value: "h@jbnu.ac.kr" } });
+        expect(input).toHaveValue("h@jbnu.ac.kr");
+    });
 });
 
 describe("Footer 소셜 링크", () => {
