@@ -1,4 +1,4 @@
-import { CHUNK_RELOAD_KEY, isChunkLoadError, reloadOnceForChunkError } from "./lazyWithReload";
+import { CHUNK_RELOAD_KEY, isChunkLoadError, reloadOnceForChunkError } from "./chunkReload";
 
 const reload = jest.fn();
 const originalLocation = window.location;
@@ -35,4 +35,8 @@ test("새 배포로 chunk 를 못 받으면 한 번만 새로고침한다", () =
 test("다른 오류로는 새로고침하지 않는다", () => {
     expect(reloadOnceForChunkError(new Error("render failed"))).toBe(false);
     expect(reload).not.toHaveBeenCalled();
+});
+
+test("로그인 정리(jbig- / jbig_ 키 삭제)에 새로고침 기록이 지워지지 않는다", () => {
+    expect(/^jbig[_-]/.test(CHUNK_RELOAD_KEY)).toBe(false);
 });

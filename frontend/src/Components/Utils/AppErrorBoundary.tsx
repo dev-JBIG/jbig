@@ -1,8 +1,8 @@
 import React from "react";
-import { Button } from "@primer/react";
+import { Button, Spinner } from "@primer/react";
 import { AlertTriangle } from "lucide-react";
 import EmptyState from "./EmptyState";
-import { reloadOnceForChunkError } from "../../Utils/lazyWithReload";
+import { reloadOnceForChunkError } from "../../Utils/chunkReload";
 
 interface Props {
     children: React.ReactNode;
@@ -12,6 +12,8 @@ interface Props {
 
 interface State {
     error: Error | null;
+    /** 새 배포로 코드 파일을 못 받아 새로고침하는 중 */
+    reloading: boolean;
 }
 
 /**
@@ -19,25 +21,36 @@ interface State {
  * 새 배포로 코드 파일(chunk)을 못 받은 경우는 한 번 새로고침해 새 버전을 받는다.
  */
 class AppErrorBoundary extends React.Component<Props, State> {
-    state: State = { error: null };
+    state: State = { error: null, reloading: false };
 
-    static getDerivedStateFromError(error: Error): State {
+    static getDerivedStateFromError(error: Error): Partial<State> {
         return { error };
     }
 
     componentDidCatch(error: Error, info: React.ErrorInfo) {
-        if (reloadOnceForChunkError(error)) return;
+        if (reloadOnceForChunkError(error)) {
+            this.setState({ reloading: true });
+            return;
+        }
         console.error("화면을 그리다 오류가 났습니다", error, info.componentStack);
     }
 
     componentDidUpdate(prev: Props) {
         if (this.state.error && prev.resetKey !== this.props.resetKey) {
-            this.setState({ error: null });
+            this.setState({ error: null, reloading: false });
         }
     }
 
     render() {
         if (!this.state.error) return this.props.children;
+        if (this.state.reloading) {
+            return (
+                <div className="app-loading" role="status">
+                    <Spinner size="small" />
+                    <span>새 버전을 불러오는 중입니다…</span>
+                </div>
+            );
+        }
         return (
             <div className="app-error">
                 <EmptyState

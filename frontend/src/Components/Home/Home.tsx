@@ -1,4 +1,4 @@
-import React, {Suspense, useEffect, useRef, useState} from "react";
+import React, {Suspense, lazy, useEffect, useRef, useState} from "react";
 import { Routes, Route, useNavigate, useLocation } from "react-router-dom";
 import "./Home.css"
 import "./Home-mobile.css"
@@ -43,18 +43,17 @@ import scheduleIdleTask from "../Utils/scheduleIdleTask";
 import BrandMark from "../Utils/BrandMark";
 import Skeleton from "../Utils/Skeleton";
 import EmptyState from "../Utils/EmptyState";
-import { lazyWithReload } from "../../Utils/lazyWithReload";
 import AppErrorBoundary from "../Utils/AppErrorBoundary";
 
-const PostDetail = lazyWithReload(() => import("../Posts/PostDetail"));
-const PostWrite = lazyWithReload(() => import("../Posts/PostWrite"));
-const Search = lazyWithReload(() => import("../Posts/Search"));
-const Profile = lazyWithReload(() => import("../Profile/Profile"));
-const Arena = lazyWithReload(() => import("../Competitions/Arena"));
+const PostDetail = lazy(() => import("../Posts/PostDetail"));
+const PostWrite = lazy(() => import("../Posts/PostWrite"));
+const Search = lazy(() => import("../Posts/Search"));
+const Profile = lazy(() => import("../Profile/Profile"));
+const Arena = lazy(() => import("../Competitions/Arena"));
 // 첫 화면 JS 를 줄이려고 필요할 때 불러온다: 일정 편집 창은 날짜 선택기(약 140KB)를 담고 운영진만 열며,
 // 팝업은 마크다운 해석기(약 60KB)를 담고 활성 팝업이 있을 때만 보인다
-const EventModal = lazyWithReload(() => import("../Utils/Calendar/EventModal"));
-const PopupSlider = lazyWithReload(() => import("../Utils/PopupSlider"));
+const EventModal = lazy(() => import("../Utils/Calendar/EventModal"));
+const PopupSlider = lazy(() => import("../Utils/PopupSlider"));
 const routeFallback = (
     <div className="route-loading-fallback">
         <span className="sr-only" role="status">페이지를 불러오는 중입니다.</span>
@@ -651,7 +650,7 @@ const Home: React.FC = () => {
                 </div>
             )}
             <div className="home-content">
-                {/* 본문에서 오류가 나도 헤더와 메뉴는 남기고 그 자리에만 안내를 보인다 */}
+                {/* 본문에서 오류가 나도 헤더는 남긴다. 메뉴가 있는 화면은 MainLayout 안의 경계가 먼저 받는다 */}
                 <AppErrorBoundary resetKey={location.pathname}>
                 <Routes>
                     {/* home-content 전체 차지하는 경로 */}
