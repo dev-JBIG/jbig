@@ -186,7 +186,8 @@ export const useSigninForm = ({ surface, onSuccess, onNotVerified }: UseSigninFo
         setLoading(true);
         try {
             const result = await signin(email, password);
-            if (result.access && result.username && result.semester) {
+            // 기수(semester)는 비어 있을 수 있다(운영진이 만든 계정 등). 토큰과 이름만 있으면 로그인 성공이다
+            if (result.access && result.username) {
                 trackExperiment("login_submit_result", {
                     variant: emailVariant,
                     surface,

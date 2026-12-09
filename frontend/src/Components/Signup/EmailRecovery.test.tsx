@@ -83,6 +83,15 @@ test("verified login keeps the existing token flow", async () => {
     expect(mockNavigate).toHaveBeenCalledWith("/");
 });
 
+test("login succeeds for an account without a semester (기수)", async () => {
+    (signin as jest.Mock).mockResolvedValue({ access: "access", refresh: "refresh", username: "운영진", semester: null, isSuccess: true, message: "로그인에 성공했습니다." });
+    render(<Signin />);
+    await submitLogin();
+    expect(mockSetAuth).toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith("/");
+    expect(screen.queryByText("로그인에 성공했습니다.")).not.toBeInTheDocument();
+});
+
 test("signup verifies then navigates to signin after completion notice", async () => {
     render(<Signup />);
     expect(screen.getByText(/이미 가입을 시도/)).toBeInTheDocument();

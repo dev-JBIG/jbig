@@ -160,7 +160,8 @@ const Home: React.FC = () => {
         const nextUserName = user?.username ?? "";
         const semRaw = user?.semester;
         const sem = semRaw !== undefined && semRaw !== null ? Number(semRaw) : NaN;
-        const hasSession = Boolean(nextUserName && Number.isFinite(sem) && sem > 0 && accessToken);
+        // 기수가 없는 계정도 로그인 상태다. 기수는 있을 때만 이름 앞에 표시한다
+        const hasSession = Boolean(nextUserName && accessToken);
 
         if (!hasSession || !accessToken) {
             setUserName("");
@@ -169,7 +170,7 @@ const Home: React.FC = () => {
             setQuizURL("");
         } else {
             setUserName(nextUserName);
-            setUserSemester(sem);
+            setUserSemester(Number.isFinite(sem) && sem > 0 ? sem : null);
             setLogin(true);
 
             cancelQuizTask = scheduleIdleTask(async () => {
