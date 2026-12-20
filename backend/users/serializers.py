@@ -400,7 +400,7 @@ class ResumeUpdateSerializer(serializers.ModelSerializer):
         return sanitize_markdown(value)
 
 
-ALLOWED_BLOCK_TYPES = {'text', 'image', 'links', 'divider', 'project', 'experience', 'skills', 'header', 'award', 'certification', 'education', 'activity', 'publication', 'contact', 'stats', 'gallery', 'embed', 'quote'}
+ALLOWED_BLOCK_TYPES = {'identity', 'text', 'image', 'links', 'divider', 'project', 'experience', 'skills', 'header', 'award', 'certification', 'education', 'activity', 'publication', 'contact', 'stats', 'gallery', 'embed', 'quote'}
 MAX_BLOCKS = 50
 MAX_JSON_SIZE = 200 * 1024  # 200KB
 _BLOCK_URL_KEYS = frozenset({'url', 'website', 'imageUrl', 'photoUrl', 'link', 'href', 'github', 'linkedin', 'blog', 'portfolio'})

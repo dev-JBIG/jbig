@@ -739,3 +739,78 @@ class PublicProfileActivityVisibilityTest(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual([item['title'] for item in response.data['posts']], ['public visible'])
         self.assertEqual([item['content'] for item in response.data['comments']], ['public comment'])
+
+
+@override_settings(REST_FRAMEWORK=NO_THROTTLE_REST_FRAMEWORK)
+class ProfileBlocksUpdateTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            email='profileblock@jbnu.ac.kr',
+            username='profileblock',
+            password='Password!1x',
+            semester=8,
+        )
+        self.user.is_active = True
+        self.user.is_verified = True
+        self.user.save()
+        self.client.force_authenticate(user=self.user)
+        self.url = reverse('profile-blocks-update')
+
+    def test_identity_block_saves_successfully(self):
+        blocks = [
+            {
+                'id': 'block-identity-1',
+                'type': 'identity',
+                'data': {
+                    'realName': '배민준',
+                    'headline': '백엔드 개발자',
+                    'photoUrl': 'https://cdn.jbig.co.kr/uploads/avatar.png',
+                    'location': '전주',
+                },
+                'style': {},
+            },
+            {
+                'id': 'block-text-1',
+                'type': 'text',
+                'data': {'markdown': '안녕하세요'},
+                'style': {},
+            },
+        ]
+        response = self.client.patch(self.url, {'profile_blocks': blocks}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertEqual(len(self.user.profile_blocks), 2)
+        self.assertEqual(self.user.profile_blocks[0]['type'], 'identity')
+
+    def test_identity_block_rejects_unsafe_photo_url(self):
+        blocks = [
+            {
+                'id': 'block-identity-2',
+                'type': 'identity',
+                'data': {
+                    'realName': '배민준',
+                    'headline': '',
+                    'photoUrl': 'javascript:alert(1)',
+                    'location': '',
+                },
+                'style': {},
+            },
+        ]
+        response = self.client.patch(self.url, {'profile_blocks': blocks}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_unknown_block_type_still_rejected(self):
+        blocks = [
+            {
+                'id': 'block-unknown-1',
+                'type': 'unknown_type',
+                'data': {},
+                'style': {},
+            },
+        ]
+        response = self.client.patch(self.url, {'profile_blocks': blocks}, format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
