@@ -5,7 +5,6 @@ import EmailVerification from "../Signup/EmailVerification";
 import {Link, useNavigate} from "react-router-dom";
 import { useSigninForm } from "../Utils/useSigninForm";
 import AuthLayout from "../Utils/AuthLayout";
-import LoginEmailField from "../Utils/LoginEmailField";
 import PasswordInput from "../Utils/PasswordInput";
 
 
@@ -13,17 +12,7 @@ const Signin: React.FC = () => {
     const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
     const [notice, setNotice] = useState("");
     const navigate = useNavigate();
-    const {
-        emailVariant,
-        controlEmailFieldProps,
-        fixedSuffixEmailFieldProps,
-        passwordFieldProps,
-        fieldErrors,
-        error,
-        loading,
-        handleSubmit,
-    } = useSigninForm({
-        surface: "page",
+    const { emailFieldProps, passwordFieldProps, fieldErrors, error, loading, handleSubmit } = useSigninForm({
         onSuccess: () => navigate("/"),
         // 인증 화면으로 바뀌며 비밀번호 칸이 내려가므로, 돌아오면 보임 상태도 처음(가림)부터 시작한다
         onNotVerified: setVerificationEmail,
@@ -50,14 +39,11 @@ const Signin: React.FC = () => {
                         <label className="auth-label" htmlFor="userid">
                             아이디 (이메일)
                         </label>
-                        <LoginEmailField
-                            variant={emailVariant}
-                            className="auth-input"
+                        <input
+                            className={`auth-input ${fieldErrors.email ? "input-error" : ""}`}
                             id="userid"
-                            hasError={!!fieldErrors.email}
-                            describedBy={fieldErrors.email ? "userid-error" : undefined}
-                            controlProps={controlEmailFieldProps}
-                            fixedSuffixProps={fixedSuffixEmailFieldProps}
+                            aria-describedby={fieldErrors.email ? "userid-error" : undefined}
+                            {...emailFieldProps}
                         />
                         {fieldErrors.email && <span id="userid-error" className="field-error">{fieldErrors.email}</span>}
 

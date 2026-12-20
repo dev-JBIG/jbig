@@ -209,9 +209,8 @@ components:
 - **배지 색채 절제**: 일반 게시판 구분 배지는 중립(`secondary`) 톤을 기본으로 두고, 유채색(`danger`/`success`/`accent`)은 공지·모집 상태·핵심 CTA 등 실제 의미가 있는 신호에만 제한합니다.
 
 ### 4.2 전북대 메일 입력
-- 기본은 일반 `<input>`과 [`useJbnuEmail`](./frontend/src/Components/Utils/useJbnuEmail.ts) 훅(`@jbnu.ac.kr` 기본 프리필 + 포커스·클릭 시 커서 맨 앞 이동)을 씁니다.
+- 로그인, 로그인 모달, 회원가입, 비밀번호 찾기의 아이디 칸은 일반 `<input>`과 [`useJbnuEmail`](./frontend/src/Components/Utils/useJbnuEmail.ts) 훅(`@jbnu.ac.kr` 기본 프리필 + 포커스·클릭 시 커서 맨 앞 이동)을 씁니다.
 - 미리 채운 도메인 때문에 생기는 값은 훅이 바로잡습니다(`normalizeJbnuInput`): 주소를 통째로 입력하거나 붙여 넣으면 뒤의 `@jbnu.ac.kr`을 떼고, 커서가 도메인 뒤에 있어 뒤에 입력되면 앞으로 옮깁니다.
-- 로그인 페이지·로그인 모달에서는 PostHog Feature Flag(`jbnu-email-input-ab`)로 기존 방식(`control`)과 고정 접미사 [`JbnuEmailInput`](./frontend/src/Components/Utils/JbnuEmailInput.tsx)(`fixed_suffix`)을 A/B 테스트합니다.
 
 ---
 
