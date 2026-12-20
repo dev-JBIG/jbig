@@ -4,7 +4,6 @@ import "./LoginModal.css";
 import { useNavigate } from "react-router-dom";
 import Dialog from "./Dialog";
 import { useSigninForm } from "./useSigninForm";
-import LoginEmailField from "./LoginEmailField";
 import PasswordInput from "./PasswordInput";
 import { sanitizeInternalPath } from "./safeUrl";
 
@@ -16,18 +15,7 @@ interface LoginModalProps {
 
 const LoginModal: React.FC<LoginModalProps> = ({ onClose, redirectTo = '/' }) => {
     const navigate = useNavigate();
-    const {
-        emailVariant,
-        emailInputRef,
-        controlEmailFieldProps,
-        fixedSuffixEmailFieldProps,
-        passwordFieldProps,
-        fieldErrors,
-        error,
-        loading,
-        handleSubmit,
-    } = useSigninForm({
-        surface: "modal",
+    const { emailInputRef, emailFieldProps, passwordFieldProps, fieldErrors, error, loading, handleSubmit } = useSigninForm({
         onSuccess: () => {
             onClose();
             const safeRedirect = sanitizeInternalPath(redirectTo, "/");
@@ -70,14 +58,11 @@ const LoginModal: React.FC<LoginModalProps> = ({ onClose, redirectTo = '/' }) =>
                 <label className="login-modal-label" htmlFor="modal-userid">
                     아이디 (이메일)
                 </label>
-                <LoginEmailField
-                    variant={emailVariant}
-                    className="login-modal-input"
+                <input
+                    className={`login-modal-input ${fieldErrors.email ? "input-error" : ""}`}
                     id="modal-userid"
-                    hasError={!!fieldErrors.email}
-                    describedBy={fieldErrors.email ? "modal-userid-error" : undefined}
-                    controlProps={controlEmailFieldProps}
-                    fixedSuffixProps={fixedSuffixEmailFieldProps}
+                    aria-describedby={fieldErrors.email ? "modal-userid-error" : undefined}
+                    {...emailFieldProps}
                 />
                 {fieldErrors.email && <span id="modal-userid-error" className="login-modal-field-error">{fieldErrors.email}</span>}
 
