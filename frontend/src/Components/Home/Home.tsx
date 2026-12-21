@@ -94,7 +94,8 @@ const Home: React.FC = () => {
     const [themeMenuOpen, setThemeMenuOpen] = useState(false);
     const {
         notificationOpen, setNotificationOpen, notifications, unreadCount,
-        handleOpenNotifications, handleNotificationClick, handleMarkAllRead,
+        pushStatus, pushBusy,
+        handleOpenNotifications, handleNotificationClick, handleMarkAllRead, handleTogglePush,
     } = useNotifications(isLogin);
 
     const [headerSearch, setHeaderSearch] = useState("");
@@ -518,6 +519,35 @@ const Home: React.FC = () => {
                                                 </button>
                                             )}
                                         </div>
+                                        {pushStatus !== 'unsupported' && (
+                                            <div className="notification-push-bar">
+                                                <span className="notification-push-label">
+                                                    {pushStatus === 'ios-install-required'
+                                                        ? '홈 화면에 추가 후 푸시 알림 사용 가능'
+                                                        : pushStatus === 'subscribed'
+                                                            ? '모바일·웹 푸시 알림 켜짐'
+                                                            : pushStatus === 'denied'
+                                                                ? '브라우저 알림 권한이 차단됨'
+                                                                : '모바일·웹 푸시 알림 받기'}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    className={`notification-push-btn ${pushStatus === 'subscribed' ? 'active' : ''}`}
+                                                    onClick={handleTogglePush}
+                                                    disabled={pushBusy}
+                                                >
+                                                    {pushBusy
+                                                        ? '처리 중...'
+                                                        : pushStatus === 'subscribed'
+                                                            ? '끄기'
+                                                            : pushStatus === 'ios-install-required'
+                                                                ? '방법 보기'
+                                                                : pushStatus === 'denied'
+                                                                    ? '안내'
+                                                                    : '켜기'}
+                                                </button>
+                                            </div>
+                                        )}
                                         <div className="notification-list">
                                             {notifications.length === 0 ? (
                                                 <EmptyState compact icon={<Bell size={22} />} title="새로운 알림이 없습니다" />

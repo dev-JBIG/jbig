@@ -373,3 +373,48 @@ class Draft(models.Model):
     def __str__(self):
         board_name = self.board.name if self.board else '게시판 미선택'
         return f'{self.author.email} - {board_name} 버퍼'
+
+
+class WebPushConfig(models.Model):
+    """VAPID 키 쌍 저장소(환경변수 미설정 시 DB 싱글톤 자동 생성)."""
+    singleton_key = models.PositiveSmallIntegerField(default=1, unique=True, editable=False)
+    private_key_pem = models.TextField(verbose_name='VAPID 개인키(PEM)')
+    public_key = models.CharField(max_length=255, verbose_name='VAPID 공개키(base64url)')
+    subject = models.CharField(max_length=255, default='mailto:admin@jbig.co.kr', verbose_name='VAPID Subject')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'web_push_config'
+        verbose_name = '웹 푸시 설정'
+        verbose_name_plural = '웹 푸시 설정'
+
+    def __str__(self):
+        return f'WebPushConfig ({self.subject})'
+
+
+class PushSubscription(models.Model):
+    """사용자별 브라우저/모바일 PWA Web Push 구독 정보."""
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='push_subscriptions',
+        verbose_name='사용자',
+    )
+    endpoint = models.URLField(max_length=1000, unique=True, verbose_name='Push Endpoint')
+    p256dh = models.CharField(max_length=255, verbose_name='P-256 공개키(base64url)')
+    auth = models.CharField(max_length=255, verbose_name='Auth Secret(base64url)')
+    user_agent = models.CharField(max_length=300, blank=True, default='', verbose_name='User-Agent')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'push_subscription'
+        verbose_name = '웹 푸시 구독'
+        verbose_name_plural = '웹 푸시 구독 목록'
+        indexes = [
+            models.Index(fields=['user', '-updated_at'], name='push_sub_user_updated_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.user_id} -> {self.endpoint[:48]}'

@@ -63,6 +63,9 @@ from .notifications import (  # noqa: F401
     NotificationListAPIView,
     NotificationMarkReadAPIView,
     NotificationUnreadCountAPIView,
+    WebPushSubscribeAPIView,
+    WebPushUnsubscribeAPIView,
+    WebPushVapidPublicKeyAPIView,
     create_notification,
 )
 from .drafts import (  # noqa: F401

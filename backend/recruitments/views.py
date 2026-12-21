@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from boards.models import Notification, Post
 from boards.views import create_notification
+from boards.webpush import dispatch_push_for_notifications
 
 from .models import Recruitment, Application
 from .serializers import (
@@ -177,7 +178,8 @@ class RecruitmentStatusAPIView(APIView):
             for app in pending if app.applicant != actor
         ]
         if notifications:
-            Notification.objects.bulk_create(notifications)
+            created = Notification.objects.bulk_create(notifications)
+            dispatch_push_for_notifications(created)
 
 
 class ApplyAPIView(APIView):

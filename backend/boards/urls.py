@@ -21,6 +21,9 @@ from .views import (
     NotificationListAPIView,
     NotificationUnreadCountAPIView,
     NotificationMarkReadAPIView,
+    WebPushVapidPublicKeyAPIView,
+    WebPushSubscribeAPIView,
+    WebPushUnsubscribeAPIView,
     DraftRetrieveCreateAPIView,
     DraftDeleteAPIView,
     board_post_og_preview,
@@ -55,6 +58,10 @@ urlpatterns = [
     path('notifications/unread-count/', NotificationUnreadCountAPIView.as_view(), name='notification-unread-count'),
     path('notifications/mark-read/', NotificationMarkReadAPIView.as_view(), name='notification-mark-all-read'),
     path('notifications/<int:notification_id>/mark-read/', NotificationMarkReadAPIView.as_view(), name='notification-mark-read'),
+    # Web Push API
+    path('notifications/push/vapid-public-key/', WebPushVapidPublicKeyAPIView.as_view(), name='webpush-vapid-public-key'),
+    path('notifications/push/subscribe/', WebPushSubscribeAPIView.as_view(), name='webpush-subscribe'),
+    path('notifications/push/unsubscribe/', WebPushUnsubscribeAPIView.as_view(), name='webpush-unsubscribe'),
     # 임시저장 버퍼 API
     path('draft/', DraftRetrieveCreateAPIView.as_view(), name='draft-retrieve-create'),
     path('draft/delete/', DraftDeleteAPIView.as_view(), name='draft-delete'),

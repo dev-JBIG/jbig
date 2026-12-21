@@ -45,3 +45,33 @@ export const markNotificationRead = async (notificationId?: number): Promise<voi
         headers: authHeaders(),
     });
 };
+
+export interface WebPushSubscriptionPayload {
+    endpoint: string;
+    keys: {
+        p256dh: string;
+        auth: string;
+    };
+}
+
+export const fetchVapidPublicKey = async (): Promise<string> => {
+    const url = `${BASE_URL}/api/notifications/push/vapid-public-key/`;
+    const res = await axios.get(url, {
+        headers: authHeaders(),
+    });
+    return res.data.public_key;
+};
+
+export const subscribeWebPush = async (payload: WebPushSubscriptionPayload): Promise<void> => {
+    const url = `${BASE_URL}/api/notifications/push/subscribe/`;
+    await axios.post(url, payload, {
+        headers: authHeaders(),
+    });
+};
+
+export const unsubscribeWebPush = async (endpoint: string): Promise<void> => {
+    const url = `${BASE_URL}/api/notifications/push/unsubscribe/`;
+    await axios.post(url, { endpoint }, {
+        headers: authHeaders(),
+    });
+};
