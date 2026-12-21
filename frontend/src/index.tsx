@@ -12,6 +12,7 @@ import reportWebVitals from './reportWebVitals';
 import { BrowserRouter } from 'react-router-dom';
 import { UserProvider } from './Components/Utils/UserContext';
 import { ColorModeProvider } from './Components/Utils/ThemeContext';
+import { registerServiceWorker } from './Utils/pwa';
 
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
@@ -25,5 +26,11 @@ root.render(
         </ColorModeProvider>
     </BrowserRouter>
 );
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('load', () => {
+        void registerServiceWorker();
+    });
+}
 
 reportWebVitals();

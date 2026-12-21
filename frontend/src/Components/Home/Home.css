@@ -626,6 +626,53 @@
     background-color: var(--bgColor-accent-muted);
 }
 
+.notification-push-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    background-color: var(--bgColor-default);
+    border-bottom: 1px solid var(--borderColor-muted);
+}
+
+.notification-push-label {
+    font-size: var(--text-caption);
+    color: var(--fgColor-muted);
+    line-height: 1.35;
+}
+
+.notification-push-btn {
+    flex-shrink: 0;
+    background-color: var(--bgColor-muted);
+    border: 1px solid var(--borderColor-default);
+    color: var(--fgColor-default);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    cursor: pointer;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-md);
+    font-family: inherit;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.notification-push-btn:hover:not(:disabled) {
+    background-color: var(--bgColor-accent-muted);
+    border-color: var(--borderColor-accent-muted);
+    color: var(--fgColor-accent);
+}
+
+.notification-push-btn.active {
+    background-color: var(--bgColor-accent-muted);
+    border-color: var(--borderColor-accent-muted);
+    color: var(--fgColor-accent);
+}
+
+.notification-push-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 .notification-list {
     max-height: 368px;
     overflow-y: auto;

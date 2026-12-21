@@ -1,25 +1,33 @@
-"""알림: 만들기, 목록, 안 읽은 개수, 읽음 처리"""
+"""알림: 만들기, 목록, 안 읽은 개수, 읽음 처리, Web Push 구독"""
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, extend_schema_view
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from ..models import Notification, Post
+from ..models import Notification, Post, PushSubscription
 from ..serializers import NotificationSerializer
+from ..webpush import (
+    dispatch_push_for_notifications,
+    get_vapid_credentials,
+    validate_push_endpoint,
+    validate_subscription_keys,
+)
 
 
 def create_notification(recipient, actor, notification_type, post, comment=None):
-    """알림을 생성합니다. 본인에게는 알림을 보내지 않습니다."""
+    """알림을 생성하고 Web Push를 발송합니다. 본인에게는 알림을 보내지 않습니다."""
     if recipient == actor:
         return None
-    return Notification.objects.create(
+    notification = Notification.objects.create(
         recipient=recipient,
         actor=actor,
         notification_type=notification_type,
         post=post,
         comment=comment
     )
+    dispatch_push_for_notifications([notification])
+    return notification
 
 
 def visible_notifications(user):
@@ -83,3 +91,79 @@ class NotificationMarkReadAPIView(APIView):
             # 전체 알림 읽음 처리
             Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
         return Response({'success': True})
+
+
+@extend_schema(tags=['알림'])
+class WebPushVapidPublicKeyAPIView(APIView):
+    """Web Push 구독용 VAPID 공개키를 반환합니다."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary="Web Push VAPID 공개키 조회",
+        description="브라우저 PushManager.subscribe()에 사용할 VAPID 공개키를 반환합니다.",
+    )
+    def get(self, request):
+        _, public_key, _ = get_vapid_credentials()
+        return Response({'public_key': public_key})
+
+
+@extend_schema(tags=['알림'])
+class WebPushSubscribeAPIView(APIView):
+    """로그인한 사용자의 Web Push 구독을 등록·갱신합니다."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary="Web Push 구독 등록",
+        description="브라우저/모바일 PWA PushSubscription을 저장합니다.",
+    )
+    def post(self, request):
+        endpoint = (request.data.get('endpoint') or '').strip()
+        keys = request.data.get('keys') if isinstance(request.data.get('keys'), dict) else {}
+        p256dh = (keys.get('p256dh') or request.data.get('p256dh') or '').strip()
+        auth = (keys.get('auth') or request.data.get('auth') or '').strip()
+
+        if not validate_push_endpoint(endpoint):
+            return Response(
+                {'error': '유효하지 않은 푸시 엔드포인트입니다.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not validate_subscription_keys(p256dh, auth):
+            return Response(
+                {'error': '유효하지 않은 푸시 암호화 키입니다.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user_agent = (request.META.get('HTTP_USER_AGENT') or '')[:300]
+        PushSubscription.objects.update_or_create(
+            endpoint=endpoint,
+            defaults={
+                'user': request.user,
+                'p256dh': p256dh,
+                'auth': auth,
+                'user_agent': user_agent,
+            },
+        )
+        return Response({'success': True}, status=status.HTTP_201_CREATED)
+
+
+@extend_schema(tags=['알림'])
+class WebPushUnsubscribeAPIView(APIView):
+    """로그인한 사용자의 Web Push 구독을 해제합니다."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary="Web Push 구독 해제",
+        description="특정 엔드포인트의 Web Push 구독을 삭제합니다.",
+    )
+    def post(self, request):
+        endpoint = (request.data.get('endpoint') or '').strip()
+        if not endpoint:
+            return Response(
+                {'error': 'endpoint가 필요합니다.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        deleted, _ = PushSubscription.objects.filter(
+            user=request.user,
+            endpoint=endpoint,
+        ).delete()
+        return Response({'success': True, 'deleted': deleted})

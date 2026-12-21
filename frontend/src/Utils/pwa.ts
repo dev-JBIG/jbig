@@ -1,0 +1,174 @@
+import {
+    fetchVapidPublicKey,
+    subscribeWebPush,
+    unsubscribeWebPush,
+    WebPushSubscriptionPayload,
+} from "../API/req";
+
+export type WebPushStatus =
+    | "unsupported"
+    | "ios-install-required"
+    | "denied"
+    | "subscribed"
+    | "unsubscribed";
+
+export function urlBase64ToUint8Array(base64String: string): Uint8Array {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = window.atob(base64);
+    const buffer = new ArrayBuffer(rawData.length);
+    const outputArray = new Uint8Array(buffer);
+    for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+}
+
+export function isIosDevice(): boolean {
+    if (typeof navigator === "undefined") return false;
+    const ua = navigator.userAgent || "";
+    const isClassicIos = /iPad|iPhone|iPod/.test(ua);
+    const isIpadOs = navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1;
+    return isClassicIos || isIpadOs;
+}
+
+export function isStandalonePwa(): boolean {
+    if (typeof window === "undefined") return false;
+    const matchStandalone =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(display-mode: standalone)").matches;
+    const navStandalone = Boolean((window.navigator as { standalone?: boolean }).standalone);
+    return matchStandalone || navStandalone;
+}
+
+export function isPushApiAvailable(): boolean {
+    return (
+        typeof window !== "undefined" &&
+        "serviceWorker" in navigator &&
+        "PushManager" in window &&
+        "Notification" in window
+    );
+}
+
+export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+        return null;
+    }
+    try {
+        return await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    } catch (err) {
+        console.warn("[PWA] Service worker registration failed:", err);
+        return null;
+    }
+}
+
+async function getReadyRegistration(): Promise<ServiceWorkerRegistration | null> {
+    if (!("serviceWorker" in navigator)) return null;
+    const existing = await navigator.serviceWorker.getRegistration("/");
+    if (existing) {
+        return existing;
+    }
+    const registered = await registerServiceWorker();
+    if (!registered) return null;
+    return navigator.serviceWorker.ready;
+}
+
+function serializeSubscription(sub: PushSubscription): WebPushSubscriptionPayload | null {
+    const json = sub.toJSON();
+    const endpoint = json.endpoint || sub.endpoint;
+    const p256dh = json.keys?.p256dh;
+    const auth = json.keys?.auth;
+    if (!endpoint || !p256dh || !auth) return null;
+    return {
+        endpoint,
+        keys: { p256dh, auth },
+    };
+}
+
+export async function getWebPushStatus(): Promise<WebPushStatus> {
+    if (isIosDevice() && !isStandalonePwa()) {
+        return "ios-install-required";
+    }
+    if (!isPushApiAvailable()) {
+        return "unsupported";
+    }
+    if (Notification.permission === "denied") {
+        return "denied";
+    }
+    try {
+        const reg = await navigator.serviceWorker.getRegistration("/");
+        const sub = await reg?.pushManager?.getSubscription();
+        return sub ? "subscribed" : "unsubscribed";
+    } catch {
+        return "unsubscribed";
+    }
+}
+
+export async function syncExistingPushSubscription(): Promise<void> {
+    if (!isPushApiAvailable() || Notification.permission !== "granted") {
+        return;
+    }
+    try {
+        const reg = await navigator.serviceWorker.getRegistration("/");
+        const sub = await reg?.pushManager?.getSubscription();
+        if (!sub) return;
+        const payload = serializeSubscription(sub);
+        if (payload) {
+            await subscribeWebPush(payload);
+        }
+    } catch (err) {
+        console.warn("[PWA] Failed to sync existing push subscription:", err);
+    }
+}
+
+export async function enableWebPush(): Promise<WebPushStatus> {
+    if (isIosDevice() && !isStandalonePwa()) {
+        return "ios-install-required";
+    }
+    if (!isPushApiAvailable()) {
+        return "unsupported";
+    }
+
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+        return permission === "denied" ? "denied" : "unsubscribed";
+    }
+
+    const reg = await getReadyRegistration();
+    if (!reg || !reg.pushManager) {
+        return "unsupported";
+    }
+
+    const publicKey = await fetchVapidPublicKey();
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+        sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+        });
+    }
+
+    const payload = serializeSubscription(sub);
+    if (!payload) {
+        throw new Error("Push subscription keys are missing.");
+    }
+    await subscribeWebPush(payload);
+    return "subscribed";
+}
+
+export async function disableWebPush(): Promise<WebPushStatus> {
+    if (!isPushApiAvailable()) {
+        return "unsupported";
+    }
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    const sub = await reg?.pushManager?.getSubscription();
+    if (sub) {
+        const endpoint = sub.endpoint;
+        try {
+            await unsubscribeWebPush(endpoint);
+        } finally {
+            await sub.unsubscribe().catch(() => {});
+        }
+    }
+    return "unsubscribed";
+}

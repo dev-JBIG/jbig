@@ -9,18 +9,51 @@ import {
 import { useUser } from "../Utils/UserContext";
 import { useAlert } from "../Utils/AlertContext";
 import scheduleIdleTask from "../Utils/scheduleIdleTask";
+import {
+    disableWebPush,
+    enableWebPush,
+    getWebPushStatus,
+    syncExistingPushSubscription,
+    WebPushStatus,
+} from "../../Utils/pwa";
 
 /**
  * 헤더 알림: 안 읽은 개수(첫 화면이 한가할 때 한 번, 그 뒤 30초마다), 드롭다운 열기와 목록 조회,
- * 알림 눌러 글로 이동하며 읽음 처리, 모두 읽음.
+ * 알림 눌러 글로 이동하며 읽음 처리, 모두 읽음, 모바일/웹 푸시 알림 구독 토글.
  */
 export const useNotifications = (isLogin: boolean) => {
     const [notificationOpen, setNotificationOpen] = useState(false);
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [pushStatus, setPushStatus] = useState<WebPushStatus>("unsupported");
+    const [pushBusy, setPushBusy] = useState(false);
     const { accessToken } = useUser();
     const { showAlert } = useAlert();
     const navigate = useNavigate();
+
+    // 로그인 시 푸시 상태 확인 및 기존 구독 동기화
+    useEffect(() => {
+        if (!accessToken || !isLogin) {
+            setPushStatus("unsupported");
+            return;
+        }
+        let cancelled = false;
+        const initPush = async () => {
+            const status = await getWebPushStatus();
+            if (cancelled) return;
+            setPushStatus(status);
+            if (status === "subscribed") {
+                await syncExistingPushSubscription();
+            }
+        };
+        const cancelSync = scheduleIdleTask(() => {
+            void initPush();
+        }, { timeout: 3000, fallbackDelayMs: 2000 });
+        return () => {
+            cancelled = true;
+            cancelSync();
+        };
+    }, [accessToken, isLogin]);
 
     // 알림 개수 주기적으로 조회 (30초마다)
     useEffect(() => {
@@ -137,13 +170,59 @@ export const useNotifications = (isLogin: boolean) => {
         }
     };
 
+    // 모바일·웹 푸시 알림 토글
+    const handleTogglePush = async () => {
+        if (!accessToken || pushBusy) return;
+        if (pushStatus === "ios-install-required") {
+            showAlert({
+                message: "Safari 공유 버튼 → '홈 화면에 추가' 후 앱에서 알림을 켤 수 있어요.",
+                type: "info",
+            });
+            return;
+        }
+        if (pushStatus === "denied") {
+            showAlert({
+                message: "브라우저 설정에서 JBIG 알림 권한을 허용해 주세요.",
+                type: "warning",
+            });
+            return;
+        }
+        setPushBusy(true);
+        try {
+            if (pushStatus === "subscribed") {
+                const next = await disableWebPush();
+                setPushStatus(next);
+                showAlert({ message: "푸시 알림을 껐습니다.", type: "info" });
+            } else {
+                const next = await enableWebPush();
+                setPushStatus(next);
+                if (next === "subscribed") {
+                    showAlert({ message: "푸시 알림이 켜졌습니다.", type: "success" });
+                } else if (next === "denied") {
+                    showAlert({
+                        message: "알림 권한이 차단되었습니다. 브라우저 설정에서 허용해 주세요.",
+                        type: "warning",
+                    });
+                }
+            }
+        } catch (err) {
+            console.error('[Notification] Push toggle failed:', err);
+            showAlert({ message: "푸시 알림 설정에 실패했습니다.", type: "error" });
+        } finally {
+            setPushBusy(false);
+        }
+    };
+
     return {
         notificationOpen,
         setNotificationOpen,
         notifications,
         unreadCount,
+        pushStatus,
+        pushBusy,
         handleOpenNotifications,
         handleNotificationClick,
         handleMarkAllRead,
+        handleTogglePush,
     };
 };
