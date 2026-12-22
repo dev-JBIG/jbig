@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { signin } from "../../API/req";
 import { useUser } from "./UserContext";
 import { useJbnuEmail } from "./useJbnuEmail";
-import { getEmailError, getPasswordError } from "./authValidation";
+import { getEmailError, getLoginPasswordError } from "./authValidation";
 
 type FieldErrors = { email?: string; password?: string };
 
@@ -15,7 +15,7 @@ interface UseSigninFormOptions {
 
 /**
  * 로그인 화면과 로그인 모달이 같이 쓰는 로그인 폼 상태와 제출.
- * 입력칸 검사(전북대 메일, 비밀번호 규칙), 중복 제출 막기, 세션 저장, 오류 문구를 한 곳에서 처리한다.
+ * 입력칸 검사(전북대 메일, 비밀번호 빈칸), 중복 제출 막기, 세션 저장, 오류 문구를 한 곳에서 처리한다.
  * 화면 모양(클래스, id)은 각 화면이 정한다.
  */
 export const useSigninForm = ({ onSuccess, onNotVerified }: UseSigninFormOptions) => {
@@ -60,7 +60,7 @@ export const useSigninForm = ({ onSuccess, onNotVerified }: UseSigninFormOptions
             setPassword(e.target.value);
             clearField("password");
         },
-        onBlur: () => setFieldErrors((prev) => ({ ...prev, password: getPasswordError(password) })),
+        onBlur: () => setFieldErrors((prev) => ({ ...prev, password: getLoginPasswordError(password) })),
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -69,7 +69,7 @@ export const useSigninForm = ({ onSuccess, onNotVerified }: UseSigninFormOptions
         setError(null);
 
         const emailErr = getEmailError(email);
-        const pwdErr = getPasswordError(password);
+        const pwdErr = getLoginPasswordError(password);
         if (emailErr || pwdErr) {
             setFieldErrors({ email: emailErr, password: pwdErr });
             return;

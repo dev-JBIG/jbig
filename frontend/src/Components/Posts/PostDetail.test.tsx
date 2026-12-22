@@ -337,3 +337,35 @@ describe('PostDetail 인증 오류 구분', () => {
     });
 });
 
+
+describe("PostDetail 불러오기 실패", () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        window.scrollTo = jest.fn();
+        mockedUseUser.mockReturnValue({ accessToken: "access-token", authReady: true, signOutLocal: jest.fn() });
+        mockedUseStaffAuth.mockReturnValue({ staffAuth: false });
+        mockedUseAlert.mockReturnValue({ showAlert, showConfirm });
+    });
+
+    test("실패하면 불러오는 중에서 멈추지 않고, 다시 시도하면 글이 나온다", async () => {
+        mockedFetchPostDetail.mockRejectedValueOnce(new Error("Network Error"));
+        render(<PostDetail />);
+        expect(await screen.findByText("게시글을 불러오지 못했습니다")).toBeInTheDocument();
+
+        mockedFetchPostDetail.mockResolvedValue(makePostResponse());
+        fireEvent.click(screen.getByRole("button", { name: "다시 시도" }));
+        expect(await screen.findByText("본문 내용")).toBeInTheDocument();
+    });
+
+    test("보고 있던 글을 토큰이 바뀌어 다시 불러오다 실패해도 글은 그대로 둔다", async () => {
+        mockedFetchPostDetail.mockResolvedValueOnce(makePostResponse());
+        const { rerender } = render(<PostDetail />);
+        await screen.findByText("본문 내용");
+        mockedFetchPostDetail.mockRejectedValue(new Error("Network Error"));
+        mockedUseUser.mockReturnValue({ accessToken: "new-token", authReady: true, signOutLocal: jest.fn() });
+        rerender(<PostDetail />);
+        await waitFor(() => expect(mockedFetchPostDetail).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(showAlert).toHaveBeenCalledWith(expect.objectContaining({ type: "error" })));
+        expect(screen.getByText("본문 내용")).toBeInTheDocument();
+    });
+});

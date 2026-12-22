@@ -133,7 +133,7 @@ export const useNotifications = (isLogin: boolean) => {
             // 읽음 처리만 진행
             try {
                 await markNotificationRead(notification.id);
-                setUnreadCount(prev => Math.max(0, prev - 1));
+                if (!notification.is_read) setUnreadCount(prev => Math.max(0, prev - 1));
                 setNotifications(prev =>
                     prev.map(n => n.id === notification.id ? { ...n, is_read: true } : n)
                 );
@@ -149,7 +149,7 @@ export const useNotifications = (isLogin: boolean) => {
         // 읽음 처리는 백그라운드에서
         try {
             await markNotificationRead(notification.id);
-            setUnreadCount(prev => Math.max(0, prev - 1));
+            if (!notification.is_read) setUnreadCount(prev => Math.max(0, prev - 1));
             setNotifications(prev =>
                 prev.map(n => n.id === notification.id ? { ...n, is_read: true } : n)
             );

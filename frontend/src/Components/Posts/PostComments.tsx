@@ -43,7 +43,7 @@ const getCommentVisibilityHint = (
 
 interface PostCommentsProps {
     post: PostDetailData;
-    setPost: React.Dispatch<React.SetStateAction<PostDetailData | null | "not-found">>;
+    setPost: React.Dispatch<React.SetStateAction<PostDetailData | null | "not-found" | "load-failed">>;
     /** 삭제되지 않은 댓글, 답글 수 */
     commentCount: number;
 }
