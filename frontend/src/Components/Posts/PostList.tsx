@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useParams, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { Button, Label } from "@primer/react";
-import { MessageSquare, PenSquare, Search as SearchIcon, Inbox, Lock, FileQuestion } from "lucide-react";
+import { AlertTriangle, MessageSquare, PenSquare, Search as SearchIcon, Inbox, Lock, FileQuestion } from "lucide-react";
 import "./PostList.css";
 import "./PostList-mobile.css";
 import { PostItem, Section } from "../Utils/interfaces"
@@ -89,6 +89,9 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
     const [loading, setLoading] = useState(true);
     // 게시판 목록 요청이 404(없는 게시판), 403(읽기 권한 없음)으로 실패했을 때. 빈 목록과 구분해 안내한다
     const [boardError, setBoardError] = useState<404 | 403 | null>(null);
+    // 통신이나 서버 오류로 목록을 못 불러왔고 보여 줄 캐시도 없을 때. "게시글이 없습니다"와 구분한다
+    const [loadFailed, setLoadFailed] = useState(false);
+    const [retryCount, setRetryCount] = useState(0);
     const [selectedTag, setSelectedTag] = useState("");
     // 게시글 ID별 post_type 저장 (사유서 게시글 식별용)
     const [postTypes, setPostTypes] = useState<Map<number, number>>(new Map());
@@ -244,6 +247,7 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
 
         const getPosts = async () => {
             setBoardError(null);
+            setLoadFailed(false);
             try {
                 let response: { posts: PostItem[]; totalPages: number; postPermission?: boolean; postTypes?: Map<number, number> };
 
@@ -308,17 +312,22 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
                 // 일반 게시판 화면에서 게시판이 없거나 읽을 수 없으면 "게시글이 없습니다" 대신 그 이유를 보여 준다
                 const status = isAxiosError(e) ? e.response?.status : undefined;
                 // 2쪽 이후의 404 는 글이 지워져 쪽 수가 줄어든 것일 수 있다(DRF 의 없는 쪽도 404). 첫 쪽으로 돌려 다시 확인한다
-                if (!isSearchPage && !isUserPage && !isHome && status === 404 && page > 1) {
+                if (!isHome && status === 404 && page > 1) {
                     handlePageChange(1);
                     return;
                 }
-                if (!isSearchPage && !isUserPage && !isHome && (status === 404 || status === 403)) {
-                    setBoardError(status);
+                // 로그인하지 않은 사람이 잠긴 게시판을 열면 서버는 401 을 준다. 읽을 수 없는 게시판(403)과 같이 안내한다
+                if (!isSearchPage && !isUserPage && !isHome && (status === 404 || status === 403 || status === 401)) {
+                    setBoardError(status === 404 ? 404 : 403);
                     setPosts([]);
                     return;
                 }
-                // 에러 발생 시, 캐시 데이터가 없다면 0페이지 처리
-                if (!cachedData) setTotalPages(0); 
+                // 에러 발생 시, 캐시 데이터가 없다면 빈 목록으로 둔다(앞서 본 다른 게시판 글이 남지 않게)
+                if (!cachedData) {
+                    setPosts([]);
+                    setTotalPages(0);
+                    setLoadFailed(true);
+                }
             } finally {
                 if (seq === reqSeqRef.current) setLoading(false);
             }
@@ -329,7 +338,7 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
     }, [
         boardIdRaw, activeBoardID, location.pathname, location.search,
         isHome, isUserPage, isSearchPage, q, page, effectivePerPage, searchScopeBoardId,
-        accessToken, navigate, showAlert, signOutLocal, userId, handlePageChange
+        accessToken, navigate, showAlert, signOutLocal, userId, handlePageChange, retryCount
     ]);
 
     const displayPosts = posts ?? [];
@@ -527,7 +536,17 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
             )}
 
             {/* 리스트 영역 */}
-            {!loading && isSearchPage ? (
+            {!loading && loadFailed ? (
+                <EmptyState
+                    framed
+                    icon={<AlertTriangle size={28} />}
+                    title="게시글을 불러오지 못했습니다"
+                    description="인터넷 연결을 확인하고 다시 시도해 주세요."
+                    action={
+                        <Button size="small" onClick={() => setRetryCount(n => n + 1)}>다시 시도</Button>
+                    }
+                />
+            ) : !loading && isSearchPage ? (
                 // 검색 페이지
                 (!q.trim() || displayPosts.length === 0) ? (
                     <EmptyState framed icon={<Inbox size={28} />} title="해당 게시물이 없습니다." />

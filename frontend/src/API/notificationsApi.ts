@@ -8,7 +8,8 @@ export interface NotificationItem {
     notification_type: number;
     notification_type_display: string;
     actor_name: string;
-    actor_semester: number;
+    /** 비회원은 0, 기수가 없는 회원은 null */
+    actor_semester: number | null;
     post_id: number | null;
     post_title: string | null;
     board_id: number | null;

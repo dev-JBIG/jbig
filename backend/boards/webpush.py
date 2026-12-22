@@ -24,7 +24,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from django.db import IntegrityError, close_old_connections, transaction
 
-from .models import Notification, PushSubscription, WebPushConfig
+from .models import Notification, Post, PushSubscription, WebPushConfig
 
 logger = logging.getLogger(__name__)
 
@@ -205,7 +205,8 @@ def build_vapid_authorization(endpoint: str, private_key_pem: str, public_key_b6
 def build_notification_push_payload(notification: Notification) -> dict:
     """Notification 모델 인스턴스를 푸시 알림 JSON 페이로드로 변환한다."""
     if notification.actor:
-        prefix = f'{notification.actor.semester}기 ' if getattr(notification.actor, 'semester', 0) > 0 else ''
+        # 기수는 비어 있을 수 있다(운영진이 만든 계정 등)
+        prefix = f'{notification.actor.semester}기 ' if notification.actor.semester else ''
         actor_label = f'{prefix}{notification.actor.username}'
     else:
         actor_label = '익명'
@@ -328,11 +329,36 @@ def _is_test_mode() -> bool:
     return 'test' in sys.argv or os.getenv('JBIG_DISABLE_WEBPUSH') == '1'
 
 
+def _build_push_item(notification: Notification) -> tuple[int, dict] | None:
+    """받는 사람이 글을 읽을 수 있을 때만 (받는 사람 id, 페이로드)를 만든다.
+
+    알림 목록(visible_notifications)과 같은 기준이라, 읽기 권한을 잃은 글의 제목과 댓글이 푸시로 새지 않는다.
+    """
+    if not notification or not notification.recipient_id:
+        return None
+    if notification.post_id and not (
+        Post.objects.readable_for_user(notification.recipient).filter(pk=notification.post_id).exists()
+    ):
+        return None
+    return notification.recipient_id, build_notification_push_payload(notification)
+
+
 def dispatch_push_for_notifications(notifications: list[Notification]) -> None:
-    """알림 생성 트랜잭션 커밋 후 백그라운드 스레드로 Web Push를 발송한다."""
+    """알림 생성 트랜잭션 커밋 후 백그라운드 스레드로 Web Push를 발송한다.
+
+    푸시는 부가 기능이다. 여기서 실패해도 댓글, 좋아요 같은 원래 요청은 성공해야 하므로 예외를 밖으로 내보내지 않는다.
+    """
     if not notifications or _is_test_mode():
         return
-    items = [(n.recipient_id, build_notification_push_payload(n)) for n in notifications if n and n.recipient_id]
+    items = []
+    for notification in notifications:
+        try:
+            item = _build_push_item(notification)
+        except Exception:
+            logger.exception('Failed to build web push for notification %s', getattr(notification, 'id', None))
+            continue
+        if item:
+            items.append(item)
     if not items:
         return
 

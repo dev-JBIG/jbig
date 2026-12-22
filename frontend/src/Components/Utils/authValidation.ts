@@ -11,8 +11,6 @@ export const isValidPassword = (pwd: string) =>
     /^(?=.*[A-Za-z])(?=.*\d)(?=.*[!@])[A-Za-z\d!@]{8,16}$/.test(pwd);
 
 export const EMAIL_DOMAIN_MESSAGE = "전북대 이메일(@jbnu.ac.kr)만 사용할 수 있습니다.";
-/** 입력칸 아래에 붙는 짧은 안내 */
-export const PASSWORD_RULE_SHORT = "8~16자, 영문/숫자 각 1개 이상, 특수문자(!,@) 포함";
 /** 알림 창에 띄우는 문장형 안내 */
 export const PASSWORD_RULE_MESSAGE = "비밀번호는 8~16자이며, 영문/숫자 각 1개 이상과 특수문자(!,@)를 포함해야 합니다.";
 
@@ -23,8 +21,9 @@ export const getEmailError = (value: string): string | undefined => {
     return undefined;
 };
 
-export const getPasswordError = (value: string): string | undefined => {
-    if (!value) return "비밀번호를 입력해주세요.";
-    if (!isValidPassword(value)) return PASSWORD_RULE_SHORT;
-    return undefined;
-};
+/**
+ * 로그인할 때 비밀번호 칸 검사. 빈칸만 막고 맞는지는 서버가 판단한다.
+ * 가입 규칙(isValidPassword)을 쓰면 운영진이 관리자 화면에서 만든 계정처럼 규칙과 다른 비밀번호는 맞게 써도 로그인할 수 없다.
+ */
+export const getLoginPasswordError = (value: string): string | undefined =>
+    value ? undefined : "비밀번호를 입력해주세요.";

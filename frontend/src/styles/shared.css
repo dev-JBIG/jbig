@@ -290,6 +290,11 @@ body .w-md-editor {
     font-family: var(--fontStack-system);
 }
 
+/* 라이브러리가 입력 영역에 min-height 100px 를 인라인으로 넣어, 빈 편집기는 위쪽 100px 만 눌러야 입력할 수 있었다. 편집기 높이만큼 늘린다 */
+body .w-md-editor .w-md-editor-text {
+    min-height: 100% !important;
+}
+
 /* 6. 화면 전체를 덮는 처리 중 표시 (LoadingOverlay: 회원가입 인증코드 요청 등) */
 .loading-overlay {
     position: fixed;

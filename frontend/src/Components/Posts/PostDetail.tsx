@@ -15,7 +15,9 @@ import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
 import { Button, Label } from '@primer/react';
 import {useUser} from "../Utils/UserContext";
+import EmptyState from "../Utils/EmptyState";
 import {
+    AlertTriangle,
     Heart,
     Paperclip,
     FileText,
@@ -80,7 +82,9 @@ const PostDetail: React.FC = () => {
     const { boardId, id: postId } = useParams();
     const navigate = useNavigate();
 
-    const [post, setPost] = useState<PostDetailData | null | "not-found">(null);
+    const [post, setPost] = useState<PostDetailData | null | "not-found" | "load-failed">(null);
+    // 불러오기에 실패한 뒤 "다시 시도"를 누른 횟수
+    const [retryCount, setRetryCount] = useState(0);
     // 본문
 
     const { accessToken, authReady } = useUser();
@@ -127,9 +131,13 @@ const PostDetail: React.FC = () => {
     // 동일 키로 중복 조회 안되도록
     const fetchedKeyRef = useRef<string | null>(null);
 
-    // 페이지 진입 시 스크롤 최상단으로 이동
+    const redirectedRef = useRef(false);
+
+    // 다른 글로 넘어오면 스크롤을 맨 위로 옮기고, 앞서 보던 글이 새 주소에 남지 않게 비운다
     useEffect(() => {
         window.scrollTo(0, 0);
+        redirectedRef.current = false;
+        setPost(prev => (prev && typeof prev !== "string" && String(prev.id) === postId ? prev : null));
     }, [postId]);
 
     // 스크롤 시 좋아요 버튼 표시 (2초 후 숨김)
@@ -152,8 +160,6 @@ const PostDetail: React.FC = () => {
         };
     }, []);
 
-
-    const redirectedRef = useRef(false);
     const safeAuthRedirect = useCallback(() => {
         if (redirectedRef.current) return;
         redirectedRef.current = true;
@@ -172,6 +178,7 @@ const PostDetail: React.FC = () => {
         if (fetchedKeyRef.current === key) return;
         fetchedKeyRef.current = key;
         let cancelled = false;
+        let settled = false;
 
         const loadPost = async () => {
             try {
@@ -306,13 +313,20 @@ const PostDetail: React.FC = () => {
                 setPost(mapped);
             } catch {
                 if (cancelled) return;
-                showAlert({ message: "게시글을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.", type: 'error' });
+                // 이미 보고 있는 글(토큰만 바뀌어 다시 불러온 경우)은 그대로 두고, 아니면 다시 시도할 수 있게 안내한다
+                setPost(prev => (prev && typeof prev !== "string" ? prev : "load-failed"));
+            } finally {
+                settled = true;
             }
         };
 
         loadPost();
-        return () => { cancelled = true; };
-    }, [authReady, accessToken, postId, boardId, navigate, safeAuthRedirect, showAlert, staffAuth]);
+        return () => {
+            cancelled = true;
+            // 끝나기 전에 취소됐으면 같은 글을 다시 불러올 수 있게 기록을 지운다(지우지 않으면 불러오는 중에서 멈춘다)
+            if (!settled && fetchedKeyRef.current === key) fetchedKeyRef.current = null;
+        };
+    }, [retryCount, authReady, accessToken, postId, boardId, navigate, safeAuthRedirect, showAlert, staffAuth]);
 
    
 
@@ -445,6 +459,30 @@ const PostDetail: React.FC = () => {
                     이전 페이지로
                 </Button>
             </div>
+        );
+    }
+
+    if (post === "load-failed") {
+        return (
+            <EmptyState
+                framed
+                icon={<AlertTriangle size={28} />}
+                title="게시글을 불러오지 못했습니다"
+                description="인터넷 연결을 확인하고 다시 시도해 주세요."
+                action={
+                    <Button
+                        variant="primary"
+                        size="small"
+                        onClick={() => {
+                            fetchedKeyRef.current = null;
+                            setPost(null);
+                            setRetryCount(n => n + 1);
+                        }}
+                    >
+                        다시 시도
+                    </Button>
+                }
+            />
         );
     }
 

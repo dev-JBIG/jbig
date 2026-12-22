@@ -156,6 +156,22 @@ export async function enableWebPush(): Promise<WebPushStatus> {
     return "subscribed";
 }
 
+/**
+ * 로그아웃하면 이 기기의 푸시 구독을 지운다. 남겨 두면 로그아웃한 뒤에도 댓글 내용이 담긴 알림이 이 기기에 계속 온다.
+ * 로그인 토큰이 살아 있을 때(signout 전에) 불러야 한다. 실패하거나 느려도 로그아웃은 막지 않는다.
+ */
+export async function clearWebPushOnLogout(timeoutMs = 3000): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>(resolve => { timer = setTimeout(resolve, timeoutMs); });
+    try {
+        await Promise.race([disableWebPush().then(() => undefined), timeout]);
+    } catch (err) {
+        console.warn("[PWA] Failed to clear push subscription on logout:", err);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 export async function disableWebPush(): Promise<WebPushStatus> {
     if (!isPushApiAvailable()) {
         return "unsupported";
@@ -164,10 +180,12 @@ export async function disableWebPush(): Promise<WebPushStatus> {
     const sub = await reg?.pushManager?.getSubscription();
     if (sub) {
         const endpoint = sub.endpoint;
+        // 기기 구독을 먼저 끊는다. 그러면 서버 요청이 늦거나 실패해도 알림이 더 오지 않고, 남은 서버 기록은 다음 발송 때 410 으로 정리된다
+        const removedLocally = await sub.unsubscribe().catch(() => false);
         try {
             await unsubscribeWebPush(endpoint);
-        } finally {
-            await sub.unsubscribe().catch(() => {});
+        } catch (err) {
+            if (!removedLocally) throw err;
         }
     }
     return "unsubscribed";

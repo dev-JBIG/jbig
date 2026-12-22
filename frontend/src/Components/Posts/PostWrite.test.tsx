@@ -189,4 +189,15 @@ describe("PostWrite 수정 모드 상태 복원", () => {
         expect(screen.getByDisplayValue("open.kakao.com/jbig")).toBeInTheDocument();
         expect(screen.getByText("guide.pdf")).toBeInTheDocument();
     });
+
+    test("남의 글 수정 주소로 들어오면 편집 화면을 채우지 않고 안내한다", async () => {
+        const showAlert = jest.fn();
+        mockedUseAlert.mockReturnValue({ showAlert, showConfirm: jest.fn() });
+        mockedFetchPostDetail.mockResolvedValue({ id: 42, title: "남의 글", content_md: "본문", is_owner: false, attachment_paths: [] });
+        render(<PostWrite boards={boards} />);
+        await waitFor(() => expect(showAlert).toHaveBeenCalledWith(
+            expect.objectContaining({ message: "본인이 쓴 글만 수정할 수 있습니다." })
+        ));
+        expect(screen.queryByDisplayValue("남의 글")).not.toBeInTheDocument();
+    });
 });

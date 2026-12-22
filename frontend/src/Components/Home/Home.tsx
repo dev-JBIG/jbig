@@ -44,6 +44,7 @@ import BrandMark from "../Utils/BrandMark";
 import Skeleton from "../Utils/Skeleton";
 import EmptyState from "../Utils/EmptyState";
 import AppErrorBoundary from "../Utils/AppErrorBoundary";
+import { clearWebPushOnLogout } from "../../Utils/pwa";
 
 const PostDetail = lazy(() => import("../Posts/PostDetail"));
 const PostWrite = lazy(() => import("../Posts/PostWrite"));
@@ -322,6 +323,7 @@ const Home: React.FC = () => {
     const handleLogout = async () => {
         navigate("/");
         if (accessToken && refreshToken) {
+            await clearWebPushOnLogout();
             await signout();
         }
         signOutLocal();
@@ -561,7 +563,7 @@ const Home: React.FC = () => {
                                                     >
                                                         <div className="notification-content">
                                                             <span className="notification-actor">
-                                                                {n.actor_semester > 0 ? `${n.actor_semester}기 ` : ''}{n.actor_name}
+                                                                {n.actor_semester ? `${n.actor_semester}기 ` : ''}{n.actor_name}
                                                             </span>
                                                             <span className="notification-text">
                                                                 {n.notification_type <= 5 && '님이 '}

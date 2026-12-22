@@ -357,6 +357,15 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
                 if (cancelled) return;
                 if (raw.loginRequired || raw.unauthorized || raw.notFound) throw new Error("게시글을 열 수 없습니다.");
                 const src = raw.post_data ?? raw;
+                // 서버와 같은 기준: 작성자와 운영진만 수정할 수 있다. 다 고친 뒤 저장에서 막히지 않게 미리 돌려보낸다
+                if (src.is_owner === false && !user?.is_staff) {
+                    showAlert({
+                        message: "본인이 쓴 글만 수정할 수 있습니다.",
+                        type: 'warning',
+                        onClose: () => navigate(`/board/${category}/${postId}`, { replace: true })
+                    });
+                    return;
+                }
                 loadedEditRef.current = editKey;
 
                 setTitle(src.title || "");
@@ -431,7 +440,7 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
             }
         })();
         return () => { cancelled = true; };
-    }, [isEdit, postId, accessToken, user?.email, navigate, category, BOARD_LIST, showAlert]);
+    }, [isEdit, postId, accessToken, user?.email, user?.is_staff, navigate, category, BOARD_LIST, showAlert]);
 
     // 첨부파일 업로드
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
