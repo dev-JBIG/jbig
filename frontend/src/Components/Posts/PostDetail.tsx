@@ -83,6 +83,8 @@ const PostDetail: React.FC = () => {
     const navigate = useNavigate();
 
     const [post, setPost] = useState<PostDetailData | null | "not-found" | "load-failed">(null);
+    const postRef = useRef(post);
+    postRef.current = post;
     // 불러오기에 실패한 뒤 "다시 시도"를 누른 횟수
     const [retryCount, setRetryCount] = useState(0);
     // 본문
@@ -313,8 +315,12 @@ const PostDetail: React.FC = () => {
                 setPost(mapped);
             } catch {
                 if (cancelled) return;
-                // 이미 보고 있는 글(토큰만 바뀌어 다시 불러온 경우)은 그대로 두고, 아니면 다시 시도할 수 있게 안내한다
-                setPost(prev => (prev && typeof prev !== "string" ? prev : "load-failed"));
+                // 이미 보고 있는 글(토큰만 바뀌어 다시 불러온 경우)은 그대로 두고 알리기만 한다. 아니면 다시 시도할 수 있게 안내한다
+                if (postRef.current && typeof postRef.current !== "string") {
+                    showAlert({ message: "게시글을 새로 불러오지 못했습니다. 잠시 후 다시 시도해주세요.", type: 'error' });
+                } else {
+                    setPost("load-failed");
+                }
             } finally {
                 settled = true;
             }

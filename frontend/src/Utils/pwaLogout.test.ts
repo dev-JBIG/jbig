@@ -1,7 +1,8 @@
 import { clearWebPushOnLogout, disableWebPush } from "./pwa";
-import { unsubscribeWebPush } from "../API/req";
+import { currentSessionId, unsubscribeWebPush } from "../API/req";
 
 jest.mock("../API/req", () => ({
+    currentSessionId: jest.fn(),
     fetchVapidPublicKey: jest.fn(),
     subscribeWebPush: jest.fn(),
     unsubscribeWebPush: jest.fn(),
@@ -13,6 +14,7 @@ let warn: jest.SpyInstance;
 beforeEach(() => {
     jest.clearAllMocks();
     unsubscribe.mockResolvedValue(true);
+    (currentSessionId as jest.Mock).mockReturnValue("a");
     (unsubscribeWebPush as jest.Mock).mockResolvedValue(undefined);
     const getSubscription = async () => ({ endpoint: "https://push.example/1", unsubscribe });
     Object.defineProperty(navigator, "serviceWorker", {
@@ -33,6 +35,15 @@ test("로그아웃하면 기기와 서버의 푸시 구독을 모두 지운다",
     await clearWebPushOnLogout();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
     expect(unsubscribeWebPush).toHaveBeenCalledWith("https://push.example/1");
+});
+
+test("기기 구독을 끊는 사이 다른 계정으로 바뀌면 서버 구독은 지우지 않는다", async () => {
+    unsubscribe.mockImplementation(async () => {
+        (currentSessionId as jest.Mock).mockReturnValue("b");
+        return true;
+    });
+    await disableWebPush();
+    expect(unsubscribeWebPush).not.toHaveBeenCalled();
 });
 
 test("서버가 응답하지 않아도 기기 구독은 끊고 로그아웃을 막지 않는다", async () => {

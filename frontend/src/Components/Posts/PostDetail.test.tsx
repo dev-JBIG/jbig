@@ -365,7 +365,7 @@ describe("PostDetail 불러오기 실패", () => {
         mockedUseUser.mockReturnValue({ accessToken: "new-token", authReady: true, signOutLocal: jest.fn() });
         rerender(<PostDetail />);
         await waitFor(() => expect(mockedFetchPostDetail).toHaveBeenCalledTimes(2));
-        await act(async () => {});
+        await waitFor(() => expect(showAlert).toHaveBeenCalledWith(expect.objectContaining({ type: "error" })));
         expect(screen.getByText("본문 내용")).toBeInTheDocument();
     });
 });

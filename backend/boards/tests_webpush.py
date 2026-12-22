@@ -2,6 +2,7 @@
 import base64
 import os
 import struct
+import threading
 from unittest.mock import MagicMock, patch
 
 from cryptography.hazmat.primitives import hashes, serialization
@@ -209,6 +210,9 @@ class WebPushDispatchTests(TransactionTestCase):
         self.assertEqual(res.status_code, 201)
         self.assertEqual(client.post(f'/api/posts/{self.post.id}/like/').status_code, 200)
         self.assertEqual(Comment.objects.count(), 1)
+        for thread in threading.enumerate():
+            if thread.name == 'jbig-webpush':
+                thread.join(timeout=5)
         bodies = sorted(item[1]['body'] for call in worker.call_args_list for item in call.args[0])
         self.assertEqual(len(bodies), 2)
         self.assertTrue(all(body.startswith('기수없음님이') for body in bodies))

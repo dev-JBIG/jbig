@@ -112,3 +112,15 @@ test("통신 오류로 목록을 못 불러오면 게시글이 없다고 하지 
     expect(await screen.findByText("게시글이 없습니다")).toBeInTheDocument();
     expect(fetchBoardPosts).toHaveBeenCalledTimes(2);
 });
+
+test("목록 캐시를 저장하지 못해도 받아온 목록은 보여 준다", async () => {
+    (useUser as jest.Mock).mockReturnValue({ accessToken: "token", signOutLocal: jest.fn() });
+    (fetchBoardPosts as jest.Mock).mockResolvedValue({ posts: [], totalPages: 0, postPermission: false });
+    const setItem = jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("QuotaExceededError"); });
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    render(<PostList boards={boards} />);
+    expect(await screen.findByText("게시글이 없습니다")).toBeInTheDocument();
+    expect(screen.queryByText("게시글을 불러오지 못했습니다")).not.toBeInTheDocument();
+    setItem.mockRestore();
+    warn.mockRestore();
+});

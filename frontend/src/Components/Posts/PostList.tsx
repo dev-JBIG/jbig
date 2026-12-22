@@ -305,7 +305,12 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
                     postPermission: response.postPermission,
                     postTypes: response.postTypes ? Array.from(response.postTypes.entries()) : []
                 };
-                sessionStorage.setItem(cacheKey, JSON.stringify(dataToSave));
+                try {
+                    sessionStorage.setItem(cacheKey, JSON.stringify(dataToSave));
+                } catch (storageErr) {
+                    // 저장 공간이 차도 받아온 목록은 그대로 보여 준다
+                    console.warn("Post list cache save failed", storageErr);
+                }
 
             } catch (e) {
                 if (seq !== reqSeqRef.current) return;

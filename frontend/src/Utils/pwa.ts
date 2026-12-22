@@ -1,4 +1,5 @@
 import {
+    currentSessionId,
     fetchVapidPublicKey,
     subscribeWebPush,
     unsubscribeWebPush,
@@ -180,8 +181,11 @@ export async function disableWebPush(): Promise<WebPushStatus> {
     const sub = await reg?.pushManager?.getSubscription();
     if (sub) {
         const endpoint = sub.endpoint;
+        const sessionId = currentSessionId();
         // 기기 구독을 먼저 끊는다. 그러면 서버 요청이 늦거나 실패해도 알림이 더 오지 않고, 남은 서버 기록은 다음 발송 때 410 으로 정리된다
         const removedLocally = await sub.unsubscribe().catch(() => false);
+        // 그 사이 계정이 바뀌었으면 서버 기록을 지우지 않는다. 새 계정의 구독을 지울 수 있다
+        if (currentSessionId() !== sessionId) return "unsubscribed";
         try {
             await unsubscribeWebPush(endpoint);
         } catch (err) {

@@ -11,6 +11,7 @@ import {
     getBoards,
     signout,
     updateCalendarEvent,
+    currentSessionId,
 } from "../../API/req";
 import {
     Bell,
@@ -323,7 +324,13 @@ const Home: React.FC = () => {
     const handleLogout = async () => {
         navigate("/");
         if (accessToken && refreshToken) {
+            const sessionId = currentSessionId();
             await clearWebPushOnLogout();
+            // 기다리는 동안 다른 탭에서 새로 로그인했으면 그 로그인은 지우지 않는다
+            if (currentSessionId() !== sessionId) {
+                window.location.reload();
+                return;
+            }
             await signout();
         }
         signOutLocal();
