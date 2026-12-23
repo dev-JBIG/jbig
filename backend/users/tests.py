@@ -607,6 +607,17 @@ class LogoutOwnershipTest(TestCase):
         refresh = RefreshToken.for_user(user)
         return str(refresh.access_token), str(refresh)
 
+    def test_logout_blacklists_own_refresh_token(self):
+        """본인 refresh로 로그아웃하면 205이고, 그 토큰은 더 이상 쓸 수 없어야 한다."""
+        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
+        from rest_framework_simplejwt.tokens import RefreshToken
+        access, refresh = self._tokens(self.victim)
+        jti = RefreshToken(refresh).get('jti')
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        res = self.client.post(self.logout_url, {'refresh': refresh}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_205_RESET_CONTENT)
+        self.assertTrue(BlacklistedToken.objects.filter(token__jti=jti).exists())
+
     def test_logout_rejects_foreign_refresh_token(self):
         """공격자가 자신의 access로 인증 후 피해자 refresh를 blacklist 시도하면 거부."""
         attacker_access, _ = self._tokens(self.attacker)

@@ -280,7 +280,7 @@ const Profile: React.FC = () => {
                     </h1>
                     {headline && <p className="profile-headline">{headline}</p>}
                     <p className="profile-meta">
-                        <span className="profile-semester">{profile.semester}기</span>
+                        {profile.semester ? <span className="profile-semester">{profile.semester}기</span> : null}
                         {locationText && <span className="profile-location">{locationText}</span>}
                         <span className="profile-id">@{profile.email_id}</span>
                     </p>

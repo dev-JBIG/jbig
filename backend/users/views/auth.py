@@ -464,7 +464,8 @@ class LogoutView(APIView):
             return Response(status=status.HTTP_400_BAD_REQUEST)
 
         # 본인 리프레시 토큰만 블랙리스트 처리한다.
-        if token.get('user_id') != request.user.id:
+        # simplejwt 5.5 부터 user_id 클레임은 문자열이라 문자열로 맞춰 비교한다(숫자와 비교하면 항상 거절된다).
+        if str(token.get('user_id')) != str(request.user.id):
             return Response(status=status.HTTP_400_BAD_REQUEST)
 
         try:

@@ -1,4 +1,4 @@
-import { EMAIL_DOMAIN_MESSAGE, PASSWORD_RULE_SHORT, getEmailError, getPasswordError, isValidEmailDomain, isValidPassword } from "./authValidation";
+import { EMAIL_DOMAIN_MESSAGE, getEmailError, getLoginPasswordError, isValidEmailDomain, isValidPassword } from "./authValidation";
 
 describe("authValidation", () => {
     test.each([
@@ -31,8 +31,8 @@ describe("authValidation", () => {
         expect(getEmailError("")).toBe("이메일을 입력해주세요.");
         expect(getEmailError("a@gmail.com")).toBe(EMAIL_DOMAIN_MESSAGE);
         expect(getEmailError("a@jbnu.ac.kr")).toBeUndefined();
-        expect(getPasswordError("")).toBe("비밀번호를 입력해주세요.");
-        expect(getPasswordError("abc")).toBe(PASSWORD_RULE_SHORT);
-        expect(getPasswordError("abcd123!")).toBeUndefined();
+        expect(getLoginPasswordError("")).toBe("비밀번호를 입력해주세요.");
+        // 가입 규칙과 다른 비밀번호(운영진이 만든 계정)도 로그인은 시도할 수 있다
+        expect(getLoginPasswordError("a-long-password-made-by-admin")).toBeUndefined();
     });
 });

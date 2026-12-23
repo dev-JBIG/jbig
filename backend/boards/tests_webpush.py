@@ -2,6 +2,7 @@
 import base64
 import os
 import struct
+import threading
 from unittest.mock import MagicMock, patch
 
 from cryptography.hazmat.primitives import hashes, serialization
@@ -9,12 +10,14 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from django.contrib.auth import get_user_model
-from rest_framework.test import APITestCase
+from django.test import TransactionTestCase
+from rest_framework.test import APIClient, APITestCase
 
-from boards.models import PushSubscription, WebPushConfig
+from boards.models import Board, Category, Comment, Notification, Post, PushSubscription, WebPushConfig
 from boards.webpush import (
     _b64url_encode,
     build_vapid_authorization,
+    dispatch_push_for_notifications,
     encrypt_webpush_payload,
     get_vapid_credentials,
     send_web_push,
@@ -178,3 +181,56 @@ class WebPushCryptoAndApiTests(APITestCase):
         sent = send_web_push(sub, {'title': 'JBIG', 'body': 'test', 'url': '/'})
         self.assertFalse(sent)
         self.assertFalse(PushSubscription.objects.filter(id=sub.id).exists())
+
+
+@patch('boards.webpush._is_test_mode', return_value=False)
+@patch('boards.webpush._deliver_batch_worker')
+class WebPushDispatchTests(TransactionTestCase):
+    """댓글, 좋아요 요청에서 실제로 타는 발송 경로. 발송 스레드가 할 일만 가로챈다."""
+
+    def setUp(self):
+        self.author = User.objects.create_user(
+            email='author@jbnu.ac.kr', username='글쓴이', password='Password123!', semester=8, is_active=True,
+        )
+        self.no_semester = User.objects.create_user(
+            email='nosem@jbnu.ac.kr', username='기수없음', password='Password123!', is_active=True,
+        )
+        category = Category.objects.create(name='푸시')
+        self.board = Board.objects.create(name='푸시 게시판', category=category)
+        self.post = Post.objects.create(author=self.author, board=self.board, title='제목', content_md='본문')
+
+    def _api(self, user):
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def test_member_without_semester_can_comment_and_like(self, worker, _mode):
+        client = self._api(self.no_semester)
+        res = client.post(f'/api/posts/{self.post.id}/comments/', {'content': '안녕하세요'}, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(client.post(f'/api/posts/{self.post.id}/like/').status_code, 200)
+        self.assertEqual(Comment.objects.count(), 1)
+        for thread in threading.enumerate():
+            if thread.name == 'jbig-webpush':
+                thread.join(timeout=5)
+        bodies = sorted(item[1]['body'] for call in worker.call_args_list for item in call.args[0])
+        self.assertEqual(len(bodies), 2)
+        self.assertTrue(all(body.startswith('기수없음님이') for body in bodies))
+
+    def test_push_failure_does_not_break_comment(self, worker, _mode):
+        with patch('boards.webpush.build_notification_push_payload', side_effect=RuntimeError('boom')):
+            res = self._api(self.no_semester).post(
+                f'/api/posts/{self.post.id}/comments/', {'content': '댓글'}, format='json',
+            )
+        self.assertEqual(res.status_code, 201)
+        worker.assert_not_called()
+
+    def test_no_push_for_post_recipient_can_no_longer_read(self, worker, _mode):
+        self.board.read_permission = 'staff'
+        self.board.save()
+        notification = Notification.objects.create(
+            recipient=self.no_semester, actor=self.author,
+            notification_type=Notification.NotificationType.REPLY, post=self.post,
+        )
+        dispatch_push_for_notifications([notification])
+        worker.assert_not_called()
