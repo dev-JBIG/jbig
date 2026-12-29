@@ -256,7 +256,10 @@ class BoardIdNameSerializer(serializers.ModelSerializer):
         model = Board
         # read_permission(공개범위)을 그대로 노출해 사이드바에서 회원전용/스태프 게시판에
         # 잠금 표시나 로그인 유도를 할 수 있게 한다.
-        fields = ['id', 'name', 'board_type', 'form_type', 'available_tags', 'latest_post_created_at', 'read_permission']
+        fields = [
+            'id', 'name', 'board_type', 'form_type', 'available_tags',
+            'latest_post_created_at', 'read_permission', 'post_permission',
+        ]
 
     def get_latest_post_created_at(self, obj):
         value = getattr(obj, 'latest_post_created_at', None)

@@ -115,6 +115,7 @@ export interface Board {
     latest_post_created_at?: string | null;
     // 공개범위: 'all'(전체공개) | 'member'(회원전용) | 'author'(본인+스태프) | 'staff'(스태프전용)
     read_permission?: 'all' | 'member' | 'author' | 'staff';
+    post_permission?: 'all' | 'staff';
 }
 
 // 모집 시스템 관련 인터페이스

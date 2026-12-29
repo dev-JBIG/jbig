@@ -1,17 +1,18 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import PostWrite, { extractKeyFromUrl } from "./PostWrite";
-import { fetchPostDetail } from "../../API/req";
+import { createPost, deleteDraft, fetchDraft, fetchPostDetail } from "../../API/req";
 import { useUser } from "../Utils/UserContext";
 import { useStaffAuth } from "../Utils/StaffAuthContext";
 import { useAlert } from "../Utils/AlertContext";
-import { Section } from "../Utils/interfaces";
+import { FormType, Section } from "../Utils/interfaces";
 
 const mockNavigate = jest.fn();
+let mockParams: { category?: string; id?: string } = { category: "10", id: "42" };
 
 jest.mock("react-router-dom", () => ({
     useNavigate: () => mockNavigate,
-    useParams: () => ({ category: "10", id: "42" }),
+    useParams: () => mockParams,
 }), { virtual: true });
 
 jest.mock("@uiw/react-md-editor", () => {
@@ -65,6 +66,8 @@ jest.mock("../../API/req", () => ({
     deleteUploadedFile: jest.fn(),
     createRecruitment: jest.fn(),
     updateRecruitment: jest.fn(),
+    currentSessionId: jest.fn(() => "session-1"),
+    SESSION_CHANGED_MESSAGE: "로그인한 계정이 바뀌어 요청을 보내지 않았습니다. 다시 시도해 주세요.",
 }));
 
 jest.mock("../Utils/UserContext", () => ({
@@ -79,6 +82,9 @@ jest.mock("../Utils/AlertContext", () => ({
     useAlert: jest.fn(),
 }));
 
+const mockedCreatePost = createPost as jest.Mock;
+const mockedDeleteDraft = deleteDraft as jest.Mock;
+const mockedFetchDraft = fetchDraft as jest.Mock;
 const mockedFetchPostDetail = fetchPostDetail as jest.Mock;
 const mockedUseUser = useUser as jest.Mock;
 const mockedUseStaffAuth = useStaffAuth as jest.Mock;
@@ -137,6 +143,7 @@ describe("PostWrite 수정 모드 상태 복원", () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+        mockParams = { category: "10", id: "42" };
         mockedUseUser.mockReturnValue({
             accessToken: "access-token",
             user: { username: "홍길동", semester: "10", email: "hong@jbnu.ac.kr", is_staff: false },
@@ -199,5 +206,115 @@ describe("PostWrite 수정 모드 상태 복원", () => {
             expect.objectContaining({ message: "본인이 쓴 글만 수정할 수 있습니다." })
         ));
         expect(screen.queryByDisplayValue("남의 글")).not.toBeInTheDocument();
+    });
+});
+
+describe("전체 글 보기(/board/0/write)에서 새 글 작성", () => {
+    const boards: Section[] = [
+        {
+            category: "커뮤니티",
+            boards: [
+                {
+                    id: 1,
+                    name: "공지사항",
+                    board_type: 2,
+                    form_type: FormType.NONE,
+                    read_permission: "all",
+                    post_permission: "staff",
+                },
+                {
+                    id: 2,
+                    name: "자유게시판",
+                    board_type: 1,
+                    form_type: FormType.NONE,
+                    read_permission: "all",
+                    post_permission: "all",
+                },
+                {
+                    id: 3,
+                    name: "사유서제출",
+                    board_type: 3,
+                    form_type: FormType.ABSENCE,
+                    read_permission: "author",
+                    post_permission: "all",
+                },
+                {
+                    id: 4,
+                    name: "운영진 전용",
+                    board_type: 1,
+                    form_type: FormType.NONE,
+                    read_permission: "member",
+                    post_permission: "staff",
+                },
+            ],
+        },
+    ];
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockParams = { category: "0" };
+        mockedFetchDraft.mockResolvedValue(null);
+        mockedDeleteDraft.mockResolvedValue(undefined);
+        mockedCreatePost.mockResolvedValue({ id: 99 });
+        mockedUseUser.mockReturnValue({
+            accessToken: "access-token",
+            user: { username: "홍길동", semester: "10", email: "hong@jbnu.ac.kr", is_staff: false },
+            signOutLocal: jest.fn(),
+        });
+        mockedUseStaffAuth.mockReturnValue({ staffAuth: false });
+        mockedUseAlert.mockReturnValue({ showAlert: jest.fn(), showConfirm: jest.fn() });
+    });
+
+    test("초기에는 게시판이 비어 있고 작성 가능한 게시판만 노출되며 선택 후 등록할 수 있다", async () => {
+        const showAlert = jest.fn();
+        mockedUseAlert.mockReturnValue({ showAlert, showConfirm: jest.fn() });
+
+        render(<PostWrite boards={boards} />);
+
+        const select = screen.getByLabelText("게시판") as HTMLSelectElement;
+        expect(select.value).toBe("");
+        expect(screen.queryByRole("option", { name: "공지사항" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("option", { name: "운영진 전용" })).not.toBeInTheDocument();
+        expect(screen.getByRole("option", { name: "자유게시판" })).toBeInTheDocument();
+        expect(screen.getByRole("option", { name: "사유서제출" })).toBeInTheDocument();
+
+        fireEvent.change(screen.getByPlaceholderText("제목을 입력하세요"), { target: { value: "새 글 제목" } });
+        fireEvent.change(screen.getByLabelText("본문 마크다운"), { target: { value: "새 글 본문" } });
+        fireEvent.click(screen.getByRole("button", { name: "등록하기" }));
+
+        expect(showAlert).toHaveBeenCalledWith(expect.objectContaining({ message: "게시판을 선택하세요." }));
+        expect(mockedCreatePost).not.toHaveBeenCalled();
+
+        fireEvent.change(select, { target: { value: "2" } });
+        expect(select.value).toBe("2");
+
+        fireEvent.click(screen.getByRole("button", { name: "등록하기" }));
+        await waitFor(() => {
+            expect(mockedCreatePost).toHaveBeenCalledWith(
+                2,
+                expect.objectContaining({ title: "새 글 제목", content_md: "새 글 본문" })
+            );
+            expect(mockNavigate).toHaveBeenCalledWith("/board/2");
+        });
+    });
+
+    test("사유서제출 게시판을 선택해도 /board/0/write에서는 게시판 선택 드롭다운이 유지된다", () => {
+        render(<PostWrite boards={boards} />);
+        const select = screen.getByLabelText("게시판") as HTMLSelectElement;
+
+        fireEvent.change(select, { target: { value: "3" } });
+        expect(screen.getByLabelText("게시판")).toBeInTheDocument();
+        expect((screen.getByLabelText("게시판") as HTMLSelectElement).value).toBe("3");
+    });
+
+    test("게시판을 선택한 뒤 boards prop이 새로 들어와도 선택이 초기화되지 않는다", () => {
+        const { rerender } = render(<PostWrite boards={boards} />);
+        const select = screen.getByLabelText("게시판") as HTMLSelectElement;
+
+        fireEvent.change(select, { target: { value: "2" } });
+        expect(select.value).toBe("2");
+
+        rerender(<PostWrite boards={boards.map((sec) => ({ ...sec, boards: [...sec.boards] }))} />);
+        expect((screen.getByLabelText("게시판") as HTMLSelectElement).value).toBe("2");
     });
 });

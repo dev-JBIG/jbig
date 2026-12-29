@@ -26,11 +26,11 @@ import {
     BLOCKED_EXTENSIONS,
     MAX_FILES,
     MAX_PHOTO_FILES,
-    BLOCKED_BOARD_KEYWORDS,
     BRAG_BOARD_NAME,
     STUDY_BOARD_NAME_KEYWORDS,
     extractKeyFromUrl,
     isImageByName,
+    isBoardWritable,
     formKindOf,
     getBoardVisibilityNotice,
 } from "./postWriteRules";
@@ -59,6 +59,8 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
 
     const fileInputRef = useRef<HTMLInputElement>(null);
     const imageInputRef = useRef<HTMLInputElement>(null);
+    const boardSelectRef = useRef<HTMLSelectElement>(null);
+    const pendingDraftBoardIdRef = useRef<number | null>(null);
     const uploadedPathsRef = useRef<Set<string>>(new Set());
     const savedRef = useRef(false);
     const draftLoadedRef = useRef(false);
@@ -71,6 +73,9 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
     const { category, id: postId } = useParams();
     const isEdit = !!postId;
     const postIdNumber = postId ? Number(postId) : null;
+    const parsedCategory = category !== undefined ? Number(category) : NaN;
+    const categoryBoardId = Number.isFinite(parsedCategory) && parsedCategory > 0 ? parsedCategory : null;
+    const isFromAllPosts = !isEdit && categoryBoardId === null;
     const navigate = useNavigate();
     const { signOutLocal, accessToken, user } = useUser();
     const { staffAuth } = useStaffAuth();
@@ -79,7 +84,8 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
 
     const BOARD_LIST = useMemo(() => boards.flatMap((sec) => sec.boards), [boards]);
     const activeBoard = useMemo(() => {
-        const base = selectedBoard || BOARD_LIST.find((b) => b.id === Number(category)) || null;
+        const fallbackFromUrl = categoryBoardId ? BOARD_LIST.find((b) => b.id === categoryBoardId) || null : null;
+        const base = selectedBoard || fallbackFromUrl;
         if (!base) return null;
         const fromList = BOARD_LIST.find((b) => b.id === base.id);
         if (!fromList) return base;
@@ -88,10 +94,11 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
             ...base,
             available_tags: base.available_tags?.length ? base.available_tags : fromList.available_tags,
             read_permission: base.read_permission ?? fromList.read_permission,
+            post_permission: base.post_permission ?? fromList.post_permission,
             board_type: base.board_type ?? fromList.board_type,
             form_type: base.form_type ?? fromList.form_type,
         };
-    }, [selectedBoard, BOARD_LIST, category]);
+    }, [selectedBoard, BOARD_LIST, categoryBoardId]);
     const isPhotoBoard = !!(activeBoard && (activeBoard.board_type === 4 || activeBoard.name === "사진첩"));
 
     // 공개범위 안내: 수정 모드에서 activeBoard에 read_permission이 없을 수 있어 BOARD_LIST로 보완
@@ -103,12 +110,10 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
         return getBoardVisibilityNotice(perm, boardType);
     }, [activeBoard, BOARD_LIST]);
 
-    const filteredBoardList = useMemo(() => {
-        if (staffAuth) return BOARD_LIST;
-        return BOARD_LIST.filter(
-            (b) => !BLOCKED_BOARD_KEYWORDS.some((kw) => b.name.toLowerCase().includes(kw.toLowerCase()))
-        );
-    }, [BOARD_LIST, staffAuth]);
+    const filteredBoardList = useMemo(
+        () => BOARD_LIST.filter((b) => isBoardWritable(b, staffAuth)),
+        [BOARD_LIST, staffAuth]
+    );
 
     const canUseDraft = useMemo(
         () => !!(user && category !== undefined && !isEdit),
@@ -237,23 +242,34 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
 
     // 게시판 접근 권한 체크
     useEffect(() => {
-        if (!staffAuth && activeBoard &&
-            BLOCKED_BOARD_KEYWORDS.some((kw) => activeBoard.name.toLowerCase().includes(kw.toLowerCase()))) {
+        if (!isEdit && activeBoard && !isBoardWritable(activeBoard, staffAuth)) {
             showAlert({
                 message: "해당 게시판에는 글을 작성할 수 없습니다.",
                 type: 'warning',
                 onClose: () => navigate("/")
             });
         }
-    }, [activeBoard, staffAuth, navigate, showAlert]);
+    }, [activeBoard, isEdit, staffAuth, navigate, showAlert]);
 
-    // URL에서 게시판 설정 (수정 모드에서는 기존 게시글 로드 상태를 덮어쓰지 않음)
+    // URL에서 게시판 변경 시 선택 상태 초기화 (수정 모드에서는 기존 게시글 로드 상태를 덮어쓰지 않음)
     useEffect(() => {
-        if (!category || isEdit) return;
-        setSelectedBoard(BOARD_LIST.find((b) => b.id === Number(category)) || null);
+        if (isEdit) return;
+        pendingDraftBoardIdRef.current = null;
+        setSelectedBoard(null);
         setSelectedTag(''); // 게시판 변경 시 태그 초기화
         setRecruitmentData(null);
-    }, [category, BOARD_LIST, isEdit]);
+    }, [category, isEdit]);
+
+    // 임시저장 복원 시 BOARD_LIST가 늦게 도착하면 보류했던 게시판을 반영한다
+    useEffect(() => {
+        const pendingBoardId = pendingDraftBoardIdRef.current;
+        if (pendingBoardId === null || BOARD_LIST.length === 0) return;
+        pendingDraftBoardIdRef.current = null;
+        const board = BOARD_LIST.find((b) => b.id === pendingBoardId);
+        if (board && isBoardWritable(board, staffAuth)) {
+            setSelectedBoard((prev) => prev ?? board);
+        }
+    }, [BOARD_LIST, staffAuth]);
 
     // 자랑게시판에서는 태그/모집 상태 비활성화
     useEffect(() => {
@@ -295,7 +311,13 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
                         // 저장된 게시판이 있으면 복원
                         if (draft.board_id) {
                             const board = BOARD_LIST.find(b => b.id === draft.board_id);
-                            if (board) setSelectedBoard(board);
+                            if (board) {
+                                if (isBoardWritable(board, staffAuth)) {
+                                    setSelectedBoard(board);
+                                }
+                            } else if (BOARD_LIST.length === 0) {
+                                pendingDraftBoardIdRef.current = draft.board_id;
+                            }
                         }
                     },
                     onCancel: async () => {
@@ -313,7 +335,7 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
                 console.error('[Draft] Draft fetch failed:', err);
             }
         })();
-    }, [canUseDraft, accessToken, isEdit, BOARD_LIST, showConfirm]);
+    }, [canUseDraft, accessToken, isEdit, BOARD_LIST, staffAuth, showConfirm]);
 
     // 초안 자동 저장 (2초 debounce, DB - 단일 버퍼)
     useEffect(() => {
@@ -544,11 +566,20 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
                 showAlert({ message: "사진을 최소 1장 이상 업로드하세요.", type: 'warning' });
                 return false;
             }
+            if (attachments.some((att) => !isImageByName(att.name || att.path))) {
+                showAlert({ message: "사진첩에는 이미지 파일만 업로드할 수 있습니다.", type: 'warning' });
+                return false;
+            }
             if (content.trim()) {
                 showAlert({ message: "사진첩 게시판은 본문을 작성할 수 없습니다.", type: 'warning' });
                 return false;
             }
             return true;
+        }
+
+        if (attachments.length > MAX_FILES) {
+            showAlert({ message: `첨부는 최대 ${MAX_FILES}개까지 가능합니다.`, type: 'warning' });
+            return false;
         }
 
         if (isAbsenceBoard) {
@@ -602,7 +633,14 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
             }); 
             return; 
         }
-        if (!activeBoard && !isEdit) { showAlert({ message: "게시판을 선택하세요.", type: 'warning' }); return; }
+        if (!activeBoard && !isEdit) {
+            showAlert({
+                message: "게시판을 선택하세요.",
+                type: 'warning',
+                onClose: () => boardSelectRef.current?.focus(),
+            });
+            return;
+        }
         if (!validateForm()) { return; }
 
         inFlightRef.current = true;
@@ -726,27 +764,31 @@ const PostWrite: React.FC<PostWriteProps> = ({ boards = [] }) => {
 
     return (
         <form className="postwrite-form" onSubmit={handleSubmit}>
-            {!isAbsenceBoard && (
+            {(!isAbsenceBoard || isFromAllPosts) && (
                 <div className="postwrite-row">
-                    <label>게시판</label>
-                    <select className="board-select" value={activeBoard?.id ?? ""}
+                    <label htmlFor="postwrite-board-select">게시판</label>
+                    <select ref={boardSelectRef} id="postwrite-board-select" className="board-select" value={activeBoard?.id ?? ""}
                         onChange={(e) => {
                             const nextBoard = filteredBoardList.find((b) => b.id === Number(e.target.value)) || null;
-                            const currentKind = formKindOf(activeBoard);
+                            if (!nextBoard || nextBoard.id === activeBoard?.id) return;
+                            const applyBoardSelection = (clearContent: boolean) => {
+                                if (clearContent) setContent("");
+                                setSelectedBoard(nextBoard);
+                                setSelectedTag("");
+                                setRecruitmentData(null);
+                            };
+                            const currentKind = isRecruitmentTag ? "recruitment" : formKindOf(activeBoard);
                             const nextKind = formKindOf(nextBoard);
                             if (currentKind === nextKind || !content.trim()) {
-                                setSelectedBoard(nextBoard);
+                                applyBoardSelection(false);
                                 return;
                             }
                             showConfirm({
                                 message: "게시판 작성 양식이 달라 작성 중인 본문이 초기화됩니다. 게시판을 변경할까요?",
-                                onConfirm: () => {
-                                    setContent("");
-                                    setSelectedBoard(nextBoard);
-                                },
+                                onConfirm: () => applyBoardSelection(true),
                             });
                         }}>
-                        <option value="" hidden>게시판 선택</option>
+                        <option value="" disabled hidden>게시판 선택</option>
                         {filteredBoardList.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                     </select>
                 </div>

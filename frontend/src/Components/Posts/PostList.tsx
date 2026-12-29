@@ -14,6 +14,7 @@ import {useAlert} from "../Utils/AlertContext";
 import RecruitmentBadge from "./RecruitmentBadge";
 import Skeleton from "../Utils/Skeleton";
 import EmptyState from "../Utils/EmptyState";
+import { isBoardWritable } from "./postWriteRules";
 
 const BOARD_DESCRIPTIONS: Record<string, string> = {
     "전체 글 보기": "JBIG의 모든 소식을 한눈에 확인하세요!",
@@ -133,9 +134,13 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
 
 
     // boards 전개해서 id→존재 여부 판단
-    const allBoardIds = useMemo(
-        () => new Set((boards ?? []).flatMap(s => s.boards.map(b => b.id))),
+    const allBoards = useMemo(
+        () => (boards ?? []).flatMap((s) => s.boards),
         [boards]
+    );
+    const allBoardIds = useMemo(
+        () => new Set(allBoards.map((b) => b.id)),
+        [allBoards]
     );
 
     const searchScopeBoardId = useMemo(() => {
@@ -372,13 +377,17 @@ function PostList({ boards, isHome, userId }: { boards?: Section[], isHome?: boo
 
     const getPostRouteBoardId = (post: PostItem) => post.board_id ?? fallbackRouteBoardId;
 
+    const canWriteInAllView = Boolean(
+        accessToken && (allBoards.length === 0 || allBoards.some((board) => isBoardWritable(board, staffAuth)))
+    );
+
     const canWritePost = Boolean(
         !isSearchPage &&
         !isUserPage &&
         !isHome &&
-        activeBoardID !== 0 &&
-        !(activeBoard?.name === "공지사항" && !staffAuth) &&
-        postPermission
+        (activeBoardID === 0
+            ? canWriteInAllView
+            : !(activeBoard?.name === "공지사항" && !staffAuth) && postPermission)
     );
 
     const renderCommentCount = (count: number) =>

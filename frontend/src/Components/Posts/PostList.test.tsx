@@ -44,6 +44,9 @@ const boards = [{ id: 1, title: "커뮤니티", boards: [{ id: 4, name: "자유�
 beforeEach(() => {
     jest.clearAllMocks();
     sessionStorage.clear();
+    mockParams.boardId = "999";
+    mockLocation.pathname = "/board/999";
+    mockLocation.search = "";
 });
 
 test("없는 게시판이면 빈 목록 대신 게시판을 찾을 수 없다고 알린다", async () => {
@@ -123,4 +126,35 @@ test("목록 캐시를 저장하지 못해도 받아온 목록은 보여 준다"
     expect(screen.queryByText("게시글을 불러오지 못했습니다")).not.toBeInTheDocument();
     setItem.mockRestore();
     warn.mockRestore();
+});
+
+test("전체 글 보기(/board/0)에서 로그인 사용자는 글쓰기 버튼이 보이고 클릭 시 /board/0/write로 이동한다", async () => {
+    mockParams.boardId = "0";
+    mockLocation.pathname = "/board/0";
+    (useUser as jest.Mock).mockReturnValue({ accessToken: "token", signOutLocal: jest.fn() });
+    (fetchBoardPosts as jest.Mock).mockResolvedValue({ posts: [], totalPages: 1, postPermission: false });
+    render(<PostList boards={boards} />);
+    const writeButton = await screen.findByRole("button", { name: "글쓰기" });
+    fireEvent.click(writeButton);
+    expect(mockNavigate).toHaveBeenCalledWith("/board/0/write");
+});
+
+test("전체 글 보기(/board/0)에서 비로그인 사용자는 글쓰기 버튼이 보이지 않는다", async () => {
+    mockParams.boardId = "0";
+    mockLocation.pathname = "/board/0";
+    (useUser as jest.Mock).mockReturnValue({ accessToken: null, signOutLocal: jest.fn() });
+    (fetchBoardPosts as jest.Mock).mockResolvedValue({ posts: [], totalPages: 1, postPermission: false });
+    render(<PostList boards={boards} />);
+    await screen.findByText("게시글이 없습니다");
+    expect(screen.queryByRole("button", { name: "글쓰기" })).not.toBeInTheDocument();
+});
+
+test("홈 미리보기 카드(isHome)에서는 전체 보기만 보이고 글쓰기 버튼은 보이지 않는다", async () => {
+    mockParams.boardId = "0";
+    mockLocation.pathname = "/";
+    (useUser as jest.Mock).mockReturnValue({ accessToken: "token", signOutLocal: jest.fn() });
+    (fetchBoardPosts as jest.Mock).mockResolvedValue({ posts: [], totalPages: 1, postPermission: false });
+    render(<PostList boards={boards} isHome />);
+    expect(await screen.findByRole("button", { name: "전체 보기" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "글쓰기" })).not.toBeInTheDocument();
 });

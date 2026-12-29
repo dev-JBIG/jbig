@@ -52,6 +52,18 @@ export const extractKeyFromUrl = (url: string, fallback: string, explicitPath?: 
 
 export const isImageByName = (name: string) => /\.(png|jpe?g|gif|webp|bmp)$/i.test(name);
 
+export const isBoardWritable = (board: Board, staffAuth: boolean): boolean => {
+    if (staffAuth) return true;
+    if (board.read_permission === "staff") return false;
+    if (board.post_permission) {
+        return board.post_permission === "all" && board.name !== "공지사항";
+    }
+    if (board.board_type === 2) return false;
+    return !BLOCKED_BOARD_KEYWORDS.some((kw) =>
+        board.name.toLowerCase().includes(kw.toLowerCase())
+    );
+};
+
 // 게시판이 사용하는 본문 입력 폼 종류. (모집 태그 차원은 무시 — 태그는 게시판 변경 시 별도로 초기화됨)
 export type FormKind = 'photo' | 'absence' | 'feedback' | 'study' | 'generic';
 export const formKindOf = (board?: Board | null): FormKind => {

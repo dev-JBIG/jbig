@@ -579,6 +579,20 @@ class CategoryLatestPostTest(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res.data['total_post_count'], 1)
 
+    def test_category_boards_include_post_permission(self):
+        staff_post_board = Board.objects.create(
+            name='Staff Write Board',
+            category=self.category,
+            post_permission='staff',
+        )
+
+        boards = self._category_boards()
+
+        public_board = next(item for item in boards if item['id'] == self.board.id)
+        staff_board = next(item for item in boards if item['id'] == staff_post_board.id)
+        self.assertEqual(public_board['post_permission'], 'all')
+        self.assertEqual(staff_board['post_permission'], 'staff')
+
 
 @override_settings(USE_LOCAL_STORAGE=True, MEDIA_URL='/media/')
 class BoardPostOGPreviewTest(APITestCase):
