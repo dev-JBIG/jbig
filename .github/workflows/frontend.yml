@@ -16,9 +16,15 @@ on:
 permissions:
   contents: read
 
+# PR에 새 커밋을 올리면 이전 커밋의 검사는 멈춘다. main 실행은 배포가 이어지므로 멈추지 않는다.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  ci:
-    name: Build & Test Frontend
+  # 테스트와 빌드는 서로 기다릴 필요가 없어 동시에 돌린다. 배포는 둘 다 통과해야 한다.
+  test:
+    name: Test Frontend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -28,22 +34,60 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: "frontend/.nvmrc"
-          cache: "npm"
-          cache-dependency-path: "frontend/package-lock.json"
+
+      # package.json, package-lock.json과 노드 버전이 그대로면 설치된 node_modules를 그대로 쓴다.
+      - name: Cache node_modules
+        id: modules
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: frontend/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('frontend/package-lock.json', 'frontend/package.json') }}
 
       - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Run unit tests
         run: npm test -- --watchAll=false
 
+  build:
+    name: Build Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Node.js
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: "frontend/.nvmrc"
+
+      # package.json, package-lock.json과 노드 버전이 그대로면 설치된 node_modules를 그대로 쓴다.
+      - name: Cache node_modules
+        id: modules
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: frontend/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('frontend/package-lock.json', 'frontend/package.json') }}
+
+      - name: Install dependencies
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci
+
       - name: Build
         run: npm run build
         env:
           CI: false
+          # 운영에서 쓰지 않는 소스맵(빌드 용량의 절반)을 만들지 않아 빌드와 업로드가 빨라진다.
+          GENERATE_SOURCEMAP: false
           REACT_APP_API_BASE_URL: ${{ secrets.REACT_APP_API_BASE_URL }}
           REACT_APP_DEFAULT_NOTION_PAGE_ID: ${{ secrets.REACT_APP_DEFAULT_NOTION_PAGE_ID }}
           REACT_APP_SERVER_HOST: ${{ secrets.REACT_APP_SERVER_HOST }}
@@ -61,7 +105,7 @@ jobs:
 
   deploy:
     name: Deploy Frontend to Server
-    needs: ci
+    needs: [test, build]
     concurrency:
       group: deploy-frontend
       cancel-in-progress: false

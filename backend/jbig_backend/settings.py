@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import sys
 from dotenv import load_dotenv
 from datetime import timedelta
 
@@ -92,6 +93,11 @@ else:
         }
     }
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+
+# 로컬, CI에서 `manage.py test`를 돌릴 때만 빠른 해시를 쓴다. 테스트마다 계정을 만들면서
+# 운영용 해시(PBKDF2)를 계산하는 데 테스트 시간 대부분이 들어간다. 서버 모드에는 적용되지 않는다.
+if IS_LOCAL and sys.argv[1:2] == ['test']:
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
 # ── 오브젝트 스토리지 (S3 호환: Cloudflare R2) ──────────────────────────
 # 로컬 개발(USE_LOCAL_STORAGE=True)이면 storage.py에서 로컬 파일시스템으로 분기.
